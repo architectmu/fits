@@ -201,7 +201,10 @@ async function tryCompose(on,o={}){const base=await tryBase(),own=!!TRY.own;cons
  const drawBottom=()=>{if(!W.bottom)return;const q=tryTrousers(W.bottom.g,shorts,!!W.shoes);put(q.c,q.x,q.y,7,3,.3);mark('bottom',150,850)};
  const drawUpper=s=>{const q=W[s];if(!q)return;const p=q.p,c=p.c;
   // sleeves and shoulders of a covered layer stay inside the layer above it
-  if(s!=='outer'&&(W.outer&&!vest||s==='inner'&&W.top&&W.top.p.long)){const m=mkCanvas(c.width,c.height),mx=m.getContext('2d'),k=p.w/2-(own?116:106),nw=own?58:46;mx.beginPath();mx.moveTo(p.w/2-nw,0);mx.lineTo(p.w/2+nw,0);mx.lineTo(p.w-k,216-p.y+50);mx.lineTo(p.w-k,p.h+2);mx.lineTo(k,p.h+2);mx.lineTo(k,216-p.y+50);mx.closePath();mx.clip();mx.drawImage(c,0,0);put(m,p.x,p.y,5,2,.25)}else put(c,p.x,p.y);
+  if(s!=='outer'&&(W.outer&&!vest||s==='inner'&&W.top&&W.top.p.long)){const m=mkCanvas(c.width,c.height),mx=m.getContext('2d'),k=p.w/2-(own?116:106),nw=own?58:46;mx.beginPath();mx.moveTo(p.w/2-nw,0);mx.lineTo(p.w/2+nw,0);mx.lineTo(p.w-k,216-p.y+50);mx.lineTo(p.w-k,p.h+2);mx.lineTo(k,p.h+2);mx.lineTo(k,216-p.y+50);mx.closePath();mx.clip();mx.drawImage(c,0,0);
+   // beside the neck nothing of it stands above the jacket's collar
+   if(W.outer&&!vest&&!own){const j=W.outer.p,jw=j.c.width,jh=Math.min(j.c.height,26),d=j.c.getContext('2d').getImageData(0,0,jw,jh).data;for(let u=40;u<120;u++)for(const g of [-1,1]){const X=(jw>>1)+g*u;let r=0;while(r<jh&&d[(r*jw+X)*4+3]<150)r++;if(r<jh)mx.clearRect((p.w/2|0)+g*u,0,1,Math.max(0,j.y+r+2-p.y))}}
+   put(m,p.x,p.y,5,2,.25)}else put(c,p.x,p.y);
   mark(s,s==='inner'?170:300,s==='inner'?250:420)};
  // the neck sits inside the collar: a shirt opens in a V, a tee or knit in a U, a roll neck covers it
  // a generated picture has a real open neck, so there the head and neck simply go behind the clothes
@@ -217,7 +220,7 @@ async function tryCompose(on,o={}){const base=await tryBase(),own=!!TRY.own;cons
   x.lineTo(180,176);x.lineTo(0,150);x.closePath();x.clip();model();x.restore()};
 
  if(!W.bottom||!shorts)drawShoes();
- if(open)collarBack(W.outer);if(upper){collarBack(upper);neckBack();if(upper.g.worn&&own)clip([[146,470],[330,470],[328,640],[148,640]],model)}
+ if(open)collarBack(W.outer);if(upper){if(mq&&W.outer&&!vest)clip([[FG.cx-41,174],[FG.cx+41,174],[FG.cx+41,300],[FG.cx-41,300]],()=>collarBack(upper));else collarBack(upper);neckBack();if(upper.g.worn&&own)clip([[146,470],[330,470],[328,640],[148,640]],model)}
  if(tucked)drawUpper('inner');
  drawBottom();if(shorts)drawShoes();
  if(W.belt&&(tucked||!upper)){const w=own?232:208,h=Math.min(38,Math.max(20,w/W.belt.g.r));put(trySolid(W.belt.g,w,h),FG.cx-w/2-3,FT.top+8,3,1,.3);mark('belt',330,FT.top+24)}

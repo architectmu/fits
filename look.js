@@ -138,7 +138,7 @@ button{-webkit-tap-highlight-color:transparent}
 #grid .csec,#grid .csec>.grid{display:contents}#grid .csec h3{display:none}
 .card{background:none;border-radius:18px;padding:0}
 .card-img,.card:hover .card-img{border-radius:18px!important;background:var(--float);transform:none}.card-img img,.card:hover .card-img img{padding:3%!important;filter:var(--pop)}.card-img .pc{background:var(--glass)}
-#iFav[hidden]{display:none}.lk-fav{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:48px;margin-top:12px;border:0;border-radius:16px;background:var(--surface);color:var(--ink);font-size:16px;font-weight:500}.lk-fav.on{color:var(--heart)}.lk-fav.on svg{fill:currentColor}
+#iFav[hidden],#syncBtn[hidden]{display:none}.lk-fav{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:48px;margin-top:12px;border:0;border-radius:16px;background:var(--surface);color:var(--ink);font-size:16px;font-weight:500}.lk-fav.on{color:var(--heart)}.lk-fav.on svg{fill:currentColor}
 .card-meta{padding:8px 8px 4px}
 /* home and profile */
 .lk-big{font-size:34px;font-weight:700;letter-spacing:-.025em;margin:2px 0 20px}.lk-date{margin:0;font-size:15px}
