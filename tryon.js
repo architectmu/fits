@@ -372,7 +372,7 @@ async function tryCompose(on,o={}){const base=await tryBase(),own=!!TRY.own,coat
  else if(mq&&W.bag){const[at,h]=held[1],b=trySlot(W.bag.it)&&W.bag.g.r;small('bag',b>1.5?230:b>1?190:164,at[0]+4,at[1]+82,270);x.save();x.beginPath();x.rect(at[0]-60,at[1]+48,130,90);x.clip();x.drawImage(h,at[0]-WRIST[1],at[1]-WRIST[2]);x.restore()}else small('bag',176,414,704,250);
  // a ring goes on a finger, a necklace or bolo around the neck
  const jn=W.jewelry?(W.jewelry.it.name||''):'';if(ringOn>=0)mark('jewelry',held[ringOn][0][0],held[ringOn][0][1]+60);else if(mq&&/\bring|خاتم/i.test(jn)&&!glove){const at=held[0][0];small('jewelry',15,at[0]-14,at[1]+76,15,'mid')}else if(mq&&/bolo|necklace|chain|pendant|سلسلة|بولو تاي/i.test(jn))small('jewelry',W.jewelry.g.worn?92:74,FG.cx,W.jewelry.g.worn?174:168,230);else small('jewelry',62,-46,300,90);if(!glove)small('acc',84,-46,440,120);small('other',84,-46,600,140);
- can.full=!!wpOf(itemById(on.coat),'f');return {cv,spots,can,tucked,knit:!!knitIn,open:midOpen,coat:coatOpen,full:can.full&&!!o.full}}
+ can.full=!!wpOf(itemById(on.coat),'f');can.tail=!!(can.knit&&W.inner&&hemOf.inner>hemOf.top+8);return {cv,spots,can,tucked,knit:!!knitIn,open:midOpen,coat:coatOpen,full:can.full&&!!o.full}}
 
 /* ---------- the screen ---------- */
 const tryOk=i=>(!TRY.fav||i.fav)&&(!TRY.colors.size||(i.colors||[]).some(c=>TRY.colors.has(c)));
@@ -425,7 +425,7 @@ function tryRows(){const box=$('#tyRows');if(!box)return;const sl=TRY.slot||(try
 let tryN=0;
 async function tryDraw(){const n=++tryN,fig=$('#tyFig');if(!fig)return;let r;try{r=await tryCompose(TRY.on,{open:TRY.open,coat:TRY.coatOpen,full:TRY.full,tuck:TRY.tuck,knit:TRY.knit,shut:TRY.shut})}catch(e){console.error(e);if(n!==tryN||!fig.isConnected)return;fig.innerHTML=`<div class="ty-fail" role="alert">${t('tyNoFig')}<br><button class="btn">${t('tyRetry')}</button></div>`;$('.ty-fail button',fig).onclick=()=>tryDraw();$('#tySave').disabled=$('#tyViz').disabled=!tryWorn().length;return}
  if(n!==tryN||!fig.isConnected)return;TRY.tucked=r.tucked;TRY.knitted=r.knit;const w=tryWorn();$('#tySave').disabled=$('#tyViz').disabled=!w.length;r.cv.className='ty-cv';r.cv.setAttribute('role','img');r.cv.setAttribute('aria-label',w.map(([,i])=>i.name||catName(i.category)).join('، ')||t('tryon'));fig.replaceChildren(r.cv);
- const had=document.activeElement?.closest?.('#tyTg [data-k]')?.dataset.k;$('#tyTg').innerHTML=tgButtons(r);if(had)$(`#tyTg [data-k=${had}]`)?.focus({preventScroll:true});
+ tgRender(r);
  // have the neighbours ready, so the next swipe is instant
  for(const[s] of tryZones())for(const d of [1,-1]){const it=itemById(tryNext(s,d));if(it)tryShape(it,tryPic(it,s,{open:TRY.open,coat:TRY.coatOpen,full:TRY.full,shut:TRY.shut,tie:!!TRY.on.tie})).catch(()=>{})}}
 function tryFilter(){const all=st.items.filter(i=>!TRY.slot||trySlot(i)===TRY.slot),cols=COLORS.filter(c=>all.some(i=>(i.colors||[]).includes(c[0])));

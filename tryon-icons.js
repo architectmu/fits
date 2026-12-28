@@ -1,44 +1,54 @@
 'use strict';
-/* Try on: the small round buttons that open, close and tuck what is on the model. Each shows the garment as it is worn now:
-   an outline when it is open (or hanging out), solid blue when it is closed (or tucked in), solid yellow for a coat held by one button.
-   A tap goes to the next state. */
+/* Try on: at most three round buttons, one for each layer: coat, jacket, shirt (or the sweater over it).
+   One button per garment: a tap turns it to its next state, in place. Plain glass = open / hanging out, blue, yellow and green = the states after it.
+   The glyphs are flat solid shapes; their details are cut out of the shape, so they work on any colour. */
 const TG_SVG=(()=>{
- const S='stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"',shape=(d,fill)=>`<path d="${d}" ${S} stroke="currentColor" fill="${fill?'currentColor':'none'}"/>`,
-  line=d=>`<path d="${d}" ${S} stroke="var(--tgl)" fill="none"/>`,dots=l=>l.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1" fill="var(--tgl)"/>`).join('');
- const half=d=>`<g>${shape(d)}<g transform="matrix(-1 0 0 1 24 0)">${shape(d)}</g></g>`;
+ const sl=y=>{const f=n=>+(n+y).toFixed(2);return `C8.4 ${f(5.3)} 6.6 ${f(5.8)} 5.5 ${f(6.6)} 4.5 ${f(7.3)} 4.1 ${f(8.4)} 3.9 ${f(9.6)}L2.5 ${f(17.3)}C2.4 ${f(18)} 2.8 ${f(18.4)} 3.4 ${f(18.5)}L5.2 ${f(18.8)}C5.8 ${f(18.9)} 6.2 ${f(18.5)} 6.3 ${f(17.9)}L7.7 ${f(12.4)}`},
+  both=d=>`<path d="${d}"/><path d="${d}" transform="matrix(-1 0 0 1 28 0)"/>`,dot=(x,y)=>`<circle cx="${x}" cy="${y}" r=".95" fill="#000" stroke="none"/>`,
+  g=(id,body,cut='')=>`<mask id="tg-${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="28" height="28"><rect width="28" height="28" fill="#fff"/><g fill="none" stroke="#000" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round">${cut}</g></mask><g fill="currentColor" stroke="currentColor" stroke-width=".7" stroke-linejoin="round" mask="url(#tg-${id})">${body}</g>`,
+  legs=both('M8.3 19.2H14.1V22L13 26.2H8.2C7.700 26.200 7.500 25.900 7.550 25.400Z'),
+  J='M10.6 4.6'+sl(0),C='M10.6 2.400'+sl(-2.200),T='M10.6 2.600'+sl(-2),
+  collar='<path d="M10.700 3.800L11.300 8.200 14 5.600 16.700 8.200 17.300 3.800"/>',collarT='<path d="M10.700 1.800L11.300 6.200 14 3.600 16.700 6.200 17.300 1.800"/>',
+  lapel='<path d="M10.700 4.800L12.100 9.300M17.300 4.800L15.900 9.300"/>';
  return {
-  outer_open:half('M8 4L4 6 2.4 14.500 5.400 15 6.300 10.500V19.500H9.300L9.900 9.500Z'),
-  outer_shut:shape('M8.500 4L4 6 2.400 14.500 5.400 15 6.300 10.500V19.500H17.700V10.500L18.600 15 21.600 14.500 20 6 15.500 4 12 8.500Z',1)+line('M12 9.500V19M9 5.500L12 9.500 15 5.500M6.400 10V15.500M17.600 10V15.500'),
-  coat_open:half('M8 1.800L4.300 3.800 2.800 13.300 5.600 13.800 6.300 9.500 5.300 22.200H9.200L10 8Z'),
-  coat_shut:shape('M8.500 1.800L4.300 3.800 2.800 13.300 5.600 13.800 6.300 9.500 5.300 22.200H18.700L17.700 9.500 18.400 13.800 21.200 13.300 19.700 3.800 15.500 1.800 12 6.500Z',1)+line('M8.800 3.200L12 7.500 15.200 3.200M6.300 9V14.500M17.700 9V14.500')+dots([[9.700,10.500],[14.300,10.500],[9.700,14],[14.300,14],[9.700,17.500],[14.300,17.500]]),
-  coat_one:shape('M8.500 1.800L4.300 3.800 2.800 13.300 5.600 13.800 6.300 9.500 5.300 22.200H18.700L17.700 9.500 18.400 13.800 21.200 13.300 19.700 3.800 15.500 1.800 12 13Z',1)+line('M12 14.500V22M6.300 9V14.500M17.700 9V14.500')+dots([[9.700,15.500],[14.300,15.500]]),
-  shirt_open:shape('M9 3.500L4.500 5.500 2.800 13 6.300 13.800 6.800 11.500V20.500H17.200V11.500L17.700 13.800 21.200 13 19.500 5.500 15 3.500 12 10.500Z')+shape('M9 3.500L8.300 8.300 12 10.500 15.700 8.300 15 3.500')+shape('M12 10.500V20'),
-  shirt_shut:shape('M9 3.500L4.500 5.500 2.800 13 6.300 13.800 6.800 11.500V20.500H17.200V11.500L17.700 13.800 21.200 13 19.500 5.500 15 3.500Z',1)+line('M9 4L9.700 8 12 5.200 14.300 8 15 4M12 5.200V20M6.800 10.500V14.500M17.200 10.500V14.500')+dots([[12,10.500],[12,14],[12,17.500]]),
-  // these two stand on trousers: over the waistband, or inside it
-  knit_out:shape('M9 1.800L4.800 3.600 3.200 11 6 11.600 6.900 8.500V16.500H17.100V8.500L18 11.600 20.800 11 19.200 3.600 15 1.800 12 6Z')+shape('M6.900 14H17.100')+shape('M7.300 18.800V22.300H11L12 20 13 22.300H16.700V18.800'),
-  knit_in:shape('M9 1.800L4.800 3.600 3.200 11 6 11.600 6.900 8.500V12.500H17.100V8.500L18 11.600 20.800 11 19.200 3.600 15 1.800 12 6Z',1)+line('M6.900 8V12.500M17.100 8V12.500')+shape('M7.300 15.300H16.700V22.300H13L12 18.800 11 22.300H7.300Z'),
-  tuck_out:shape('M9 1.800L4.800 3.600 3.200 11 6 11.600 6.900 8.500V15.500C8.500 17.800 10.700 17.300 12 16 13.300 17.300 15.500 17.800 17.100 15.500V8.500L18 11.600 20.800 11 19.200 3.600 15 1.800 12 4Z')+shape('M12 4V16')+shape('M7.300 19V22.300H11L12 20 13 22.300H16.700V19'),
-  tuck_in:shape('M9 1.800L4.800 3.600 3.200 11 6 11.600 6.900 8.500V12.500H17.100V8.500L18 11.600 20.800 11 19.200 3.600 15 1.800Z',1)+line('M9 2.300L9.900 5.500 12 3.300 14.100 5.500 15 2.300M12 3.300V12.500M6.900 8V12.500M17.100 8V12.500')+shape('M7.300 15.300H16.700V22.300H13L12 18.800 11 22.300H7.300Z')}})();
-function tgButtons(r){
- const b=(k,ic,on,label)=>`<button class="tg-b${on?' '+on:''}" data-k="${k}" aria-label="${t(label)}" title="${t(label)}"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true">${TG_SVG[ic]}</svg></button>`,out=[],on=TRY.on;
- if(r.can.coat)out.push(r.coat?b('coat','coat_open','','tgCoatO'):r.can.full&&!r.full?b('coat','coat_one','one','tgCoat1'):b('coat','coat_shut','shut',r.can.full?'tgCoat3':'tgCoatC'));
- if(r.can.open)out.push(r.open?b('open','outer_open','','tgJackO'):b('open','outer_shut','shut','tgJackC'));
- // the collar: only shirts photographed both ways, and never with a tie, which needs it closed
- if(!TRY.own&&!on.tie&&wpOf(itemById(on.inner),'n'))out.push(TRY.shut?b('shut','shirt_shut','shut','tgShirtC'):b('shut','shirt_open','','tgShirtO'));
- if(r.can.knit)out.push(r.knit?b('knit','knit_in','shut','tgKnitI'):b('knit','knit_out','','tgKnitO'));
- if(r.can.tuck&&!r.knit)out.push(r.tucked?b('tuck','tuck_in','shut','tgTuckI'):b('tuck','tuck_out','','tgTuckO'));
- return out.join('')}
-function tgTap(k){const v=k==='shut'?'':k;
- if(k==='open')TRY.open=!TRY.open;
- else if(k==='coat'){if(!wpOf(itemById(TRY.on.coat),'f'))TRY.coatOpen=!TRY.coatOpen;else if(TRY.coatOpen){TRY.coatOpen=false;TRY.full=true}else if(TRY.full)TRY.full=false;else TRY.coatOpen=true}
- else if(k==='shut')TRY.shut=!TRY.shut;else if(k==='tuck')TRY.tuck=!TRY.tucked;else if(k==='knit')TRY.knit=!TRY.knitted;else return;
- if(v&&TRY.vizO)delete TRY.vizO[v];tryDraw()}
-Object.assign(S.en,{tgCoatO:'Coat: open',tgCoat3:'Coat: all buttons closed',tgCoat1:'Coat: one button closed',tgCoatC:'Coat: closed',tgJackO:'Jacket: open',tgJackC:'Jacket: closed',tgShirtO:'Shirt: top button open',tgShirtC:'Shirt: closed to the top',tgKnitO:'Sweater: out',tgKnitI:'Sweater: tucked in',tgTuckO:'Shirt: out',tgTuckI:'Shirt: tucked in'});
-Object.assign(S.ar,{tgCoatO:'البالطو: مفتوح',tgCoat3:'البالطو: كل الزراير مقفولة',tgCoat1:'البالطو: زرار واحد',tgCoatC:'البالطو: مقفول',tgJackO:'الجاكيت: مفتوح',tgJackC:'الجاكيت: مقفول',tgShirtO:'القميص: الزرار الفوقاني مفتوح',tgShirtC:'القميص: مقفول للآخر',tgKnitO:'السويتر: برا البنطلون',tgKnitI:'السويتر: جوا البنطلون',tgTuckO:'القميص: برا البنطلون',tgTuckI:'القميص: جوا البنطلون'});
+  jacket_open:g('jo',both(J+'V21.600C7.700 22.500 8.200 23 9.100 23H10C10.900 23 11.300 22.500 11.300 21.700V11.500C11.300 9 11.100 6.700 10.600 4.600Z')),
+  jacket_shut:g('js',both(J+'V21.600C7.700 22.500 8.200 23 9.100 23H14.100V10.500Z'),'<path d="M14 10.500V24"/>'+lapel),
+  coat_open:g('co',both(C+'L6.700 24.600C6.650 25.500 7.100 26 8 26H9.900C10.800 26 11.200 25.500 11.200 24.700V9.500C11.200 7 11.100 4.500 10.600 2.400Z')),
+  coat_shut:g('cs',both(C+'L6.700 24.600C6.650 25.500 7.100 26 8 26H14.100V7.500Z'),'<path d="M10.700 2.600L12 6.800M17.300 2.600L16 6.800"/>'+[11.5,15.2,18.9].map(y=>dot(11.6,y)+dot(16.4,y)).join('')),
+  coat_one:g('c1',both(C+'L6.700 24.600C6.650 25.500 7.100 26 8 26H14.100V14Z'),'<path d="M14 18.500V27"/>'+dot(11.6,16.200)+dot(16.4,16.200)),
+  shirt_open:g('so',both(J+'V20.800C7.700 22 9 23 10.700 23 12.200 23 13 22.300 14.100 22.300V10.300Z'),'<path d="M14 10.500V24M10.500 5L11.400 9.800 13.800 11M17.500 5L16.600 9.800 14.200 11"/>'),
+  shirt_shut:g('ss',both(J+'V20.800C7.700 22 9 23 10.700 23 12.200 23 13 22.300 14.100 22.300V4.600Z'),'<path d="M14 5.600V24"/>'+collar),
+  shirt_in:g('si',both(T+'V16.900H14.100V8.300Z')+legs,'<path d="M14 8.500V17.500M10.500 3L11.400 7.800 13.800 9M17.500 3L16.600 7.800 14.200 9"/>'),
+  shirt_shut_in:g('sc',both(T+'V16.900H14.100V2.600Z')+legs,'<path d="M14 3.600V17.500"/>'+collarT),
+  knit_out:g('ko',both(J+'V21.600C7.700 22.500 8.200 23 9.100 23H14.100V8.200C12.300 8.200 11.100 6.800 10.600 4.600Z'),'<path d="M7 20H21M4 16L6.600 16.500M24 16L21.400 16.500"/>'),
+  knit_in:g('ki',both(T+'V16.900H14.100V6.200C12.300 6.200 11.100 4.800 10.600 2.600Z')+legs,'<path d="M4 14L6.600 14.500M24 14L21.400 14.500"/>'),
+  knit_tail:g('kt',both(T+'V17.500H14.100V6.200C12.300 6.200 11.100 4.800 10.600 2.600Z')+both('M7.700 19.800H14.100V23.600C13 23.600 12.200 24.400 10.700 24.400 9 24.400 7.700 23.600 7.700 22.400Z'),'<path d="M4 14L6.600 14.500M24 14L21.400 14.500"/>')}})();
+/* the states of each button, in the order the taps go through them: [glyph, colour, name, what to set] */
+function tgSteps(r){const on=TRY.on,out=[];
+ if(r.can.coat)out.push(['coat',r.can.full?[['coat_open','','tgCoatO',{coatOpen:true}],['coat_shut','blue','tgCoat3',{coatOpen:false,full:true}],['coat_one','yel','tgCoat1',{coatOpen:false,full:false}]]:[['coat_open','','tgCoatO',{coatOpen:true}],['coat_shut','blue','tgCoatC',{coatOpen:false}]],r.coat?0:r.can.full&&!r.full?2:1]);
+ if(r.can.open)out.push(['open',[['jacket_open','','tgJackO',{open:true}],['jacket_shut','blue','tgJackC',{open:false}]],r.open?0:1]);
+ if(r.can.knit){const l=[['knit_out','','tgKnitO',{knit:false,tuck:on.inner?true:null}],['knit_in','blue','tgKnitI',{knit:true}]];if(r.can.tail)l.push(['knit_tail','yel','tgKnitT',{knit:false,tuck:false}]);
+  out.push(['shirt',l,r.knit?1:r.can.tail&&!r.tucked?2:0])}
+ else{ // the collar: only shirts photographed both ways, and never with a tie, which needs it closed
+  const c=!TRY.own&&!on.tie&&!!wpOf(itemById(on.inner),'n'),k=r.can.tuck;
+  if(c&&k)out.push(['shirt',[['shirt_open','','tgShirtO',{shut:false,tuck:false}],['shirt_shut','blue','tgShirtC',{shut:true,tuck:false}],['shirt_in','yel','tgTuckI',{shut:false,tuck:true}],['shirt_shut_in','grn','tgShirtCI',{shut:true,tuck:true}]],(r.tucked?2:0)+(TRY.shut?1:0)]);
+  else if(c)out.push(['shirt',[['shirt_open','','tgShirtO',{shut:false}],['shirt_shut','blue','tgShirtC',{shut:true}]],TRY.shut?1:0]);
+  else if(k)out.push(['shirt',[['shirt_shut','','tgTuckO',{tuck:false}],['shirt_shut_in','blue','tgTuckI',{tuck:true}]],r.tucked?1:0])}
+ return out}
+let tgNow=[];
+// the buttons stay where they are and only change face, so the colour glides and the glyph springs in
+function tgRender(r){const box=$('#tyTg');if(!box)return;tgNow=tgSteps(r);const same=[...box.children].map(b=>b.dataset.k).join()===tgNow.map(x=>x[0]).join();
+ if(!same)box.innerHTML=tgNow.map(([k])=>`<button class="tg-b" data-k="${k}"><svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"></svg></button>`).join('');
+ tgNow.forEach(([,l,i],n)=>{const b=box.children[n],[g,c,name]=l[i],s=b.firstChild;b.className='tg-b '+c;b.title=t(name);b.setAttribute('aria-label',t(name));
+  if(b.dataset.g===g)return;const first=!b.dataset.g;b.dataset.g=g;s.innerHTML=TG_SVG[g];
+  if(!first&&s.animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches)s.animate([{transform:'scale(.55)',opacity:0,filter:'blur(3px)'},{transform:'scale(1.12)',opacity:1,filter:'blur(0)',offset:.6},{transform:'scale(1)',opacity:1}],{duration:380,easing:'cubic-bezier(.3,.7,.3,1)'})})}
+function tgTap(k){const x=tgNow.find(x=>x[0]===k);if(!x)return;x[2]=(x[2]+1)%x[1].length;const set=x[1][x[2]][3];Object.assign(TRY,set);
+ if(TRY.vizO)for(const v of k==='shirt'?['tuck','knit']:[k])delete TRY.vizO[v];tryDraw()}
+Object.assign(S.en,{tgCoatO:'Coat: open',tgCoat3:'Coat: all buttons closed',tgCoat1:'Coat: one button closed',tgCoatC:'Coat: closed',tgJackO:'Jacket: open',tgJackC:'Jacket: closed',tgShirtO:'Shirt: top button open',tgShirtC:'Shirt: closed to the top',tgShirtCI:'Shirt: closed to the top, tucked in',tgKnitO:'Sweater: out',tgKnitI:'Sweater: tucked in',tgKnitT:'Sweater: out, with the shirt showing under it',tgTuckO:'Shirt: out',tgTuckI:'Shirt: tucked in'});
+Object.assign(S.ar,{tgCoatO:'البالطو: مفتوح',tgCoat3:'البالطو: كل الزراير مقفولة',tgCoat1:'البالطو: زرار واحد',tgCoatC:'البالطو: مقفول',tgJackO:'الجاكيت: مفتوح',tgJackC:'الجاكيت: مقفول',tgShirtO:'القميص: الزرار الفوقاني مفتوح',tgShirtC:'القميص: مقفول للآخر',tgShirtCI:'القميص: مقفول للآخر وجوا البنطلون',tgKnitO:'السويتر: برا البنطلون',tgKnitI:'السويتر: جوا البنطلون',tgKnitT:'السويتر: برا والقميص باين من تحته',tgTuckO:'القميص: برا البنطلون',tgTuckI:'القميص: جوا البنطلون'});
 document.head.insertAdjacentHTML('beforeend',`<style>
-.ty-tg{display:grid!important;grid-template-columns:repeat(2,40px);gap:6px;direction:ltr;justify-items:end}
-.ty-tg .tg-b:last-child:nth-child(1),.ty-tg .tg-b:last-child:nth-child(3){grid-column:2}
-.tg-b{--tgl:#fff;width:40px;height:40px;border-radius:50%;border:1px solid var(--shine);background:var(--glass);color:var(--ink);display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.08);transition:transform .2s,color .2s;-webkit-tap-highlight-color:transparent}
-.tg-b svg{display:block}.tg-b:active{transform:scale(.92)}.tg-b.shut{color:#0a72e8}.tg-b.one{color:#f2b600;--tgl:#3a2c00}
-@media(min-width:1301px){.ty-tg{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:42px}.ty-tg .tg-b:last-child:nth-child(n){grid-column:auto}.tg-b{width:42px;height:42px}}
+.ty-tg{flex-direction:row!important;gap:7px}
+.tg-b{width:40px;height:40px;flex:none;border-radius:50%;border:0;background:var(--glass);color:var(--ink);display:grid;place-items:center;padding:0;cursor:pointer;transition:background-color .3s,color .3s,transform .35s cubic-bezier(.3,1.5,.5,1);-webkit-tap-highlight-color:transparent}
+.tg-b svg{display:block}.tg-b:active{transform:scale(.88)}
+.tg-b.blue{background:#0a84ff;color:#fff}.tg-b.yel{background:#ffd60a;color:#1d1d1f}.tg-b.grn{background:#30b956;color:#fff}
 @media(prefers-reduced-motion:reduce){.tg-b{transition:none}}</style>`);
