@@ -177,7 +177,7 @@ async function onResultClick(e){const card=e.target.closest('.sres');if(!card)re
  if(sw){if(!swapPiece(r,sw.dataset.swap))toast(t('noSwap'));r.wornHTML=null;r.view='flat';card.outerHTML=resultCard(r,+card.dataset.i);return}
  const act=e.target.closest('[data-act]')?.dataset.act;if(!act)return;
  if(act==='save'){await saveResult(r);toast(t('outfitSaved'));card.outerHTML=resultCard(r,+card.dataset.i)}
- else if(act==='open'){st.view='outfits';openEditor(r.saved)}
+ else if(act==='open'){const b=st.boards.find(x=>x.id===r.saved);if(b){await setView('outfits');openOutfit(b)}}
  else if(act==='advise'){const i=+card.dataset.i;openAdvisor(r.items,async a=>{
    r.items=a.t==='add'?[...r.items,a.to]:a.t==='rm'?r.items.filter(x=>x!==a.from):r.items.map(x=>x===a.from?a.to:x);
    const ctx=buildContext();Object.assign(r,scoreOutfit(r.items,ctx));r.reasons=explain(r.items,r,ctx);r.saved=null;r.wornHTML=null;r.view='flat';

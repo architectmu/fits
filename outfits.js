@@ -1,33 +1,19 @@
 'use strict';
 /* Outfits: details panel in the editor (style, occasion, seasons, rating, favourite, archive, notes, photos),
-   colour harmony, alternatives for a piece, automatic flat-lay layout, and the Outfits page with filters. */
+   colour harmony, alternatives for a piece, and the Outfits page with filters. */
 
 const outfitItems=b=>[...new Set((b?.elements||[]).filter(e=>e.kind==='item').map(e=>e.itemId))].map(itemById).filter(Boolean);
 const stars=(n,cls='')=>`<span class="stars ${cls}">${[1,2,3,4,5].map(i=>`<i data-r="${i}" class="${i<=n?'on':''}">★</i>`).join('')}</span>`;
 
-/* ---- automatic flat-lay: places pieces on the 1000×1000 outfit canvas by slot ---- */
-async function layoutOutfit(items){
- const by={};items.forEach(it=>{const s=slotOf(it);(by[s]=by[s]||[]).push(it)});
- const hasOuter=!!by.outer;
- const boxes={outer:[40,50,410,560],top:hasOuter?[300,50,380,470]:[140,40,430,500],dress:[200,40,420,820],
-  bottom:hasOuter?[320,500,340,470]:[170,520,370,450],shoes:[660,780,300,180]};
- const acc=[];const els=[];let z=1;
- const place=async(it,[bx,by_,bw,bh],zz)=>{const img=await loadImg(it.img),r=img.naturalWidth/img.naturalHeight;let w=bw,h=w/r;if(h>bh){h=bh;w=h*r}
-  els.push({id:uid(),kind:'item',itemId:it.id,x:bx+(bw-w)/2,y:by_+(bh-h)/2,w,h,r:0,flip:false,z:zz})};
- for(const [slot,zz] of [['outer',2],['top',3],['dress',3],['bottom',2],['shoes',4]]){const list=by[slot];if(!list)continue;
-  await place(list[0],boxes[slot],zz);list.slice(1).forEach(x=>acc.push(x))}
- for(const s of Object.keys(by))if(!boxes[s])acc.push(...by[s]);
- const col=[[700,50,260,150],[700,215,260,150],[700,380,260,150],[700,545,260,150],[40,640,220,150],[40,810,220,150]];
- for(let i=0;i<acc.length;i++){const b=col[i]||[60+((i-col.length)%4)*220,860,200,120];await place(acc[i],b,5+z++)}
- return els}
+/* ---- a new outfit from pieces: laid out by outfit-sheet.js ---- */
 async function newOutfitFromItems(items,meta={}){
  const[W,H,bg]=SIZES.outfit,n=st.boards.filter(b=>b.type==='outfit').length+1;
  const els=meta.worn?(await dressUp(items.map(it=>({it,src:it.img})),{x:W*.06,y:H*.03,w:W*.88,h:H*.94})).map(o=>({id:uid(),kind:'item',itemId:o.e.it.id,x:o.x,y:o.y,w:o.w,h:o.h,r:0,flip:false,z:o.z}))
-  :await layoutOutfit(items);
+  :[];
  const b={id:uid(),type:'outfit',name:meta.name||`${t('untitledOutfit')} ${n}`,W,H,bg,elements:els,thumb:'',
   style:meta.style||'',occasion:meta.occasion||'',seasons:meta.seasons||[],notes:meta.notes||'',rating:meta.rating||0,fav:!!meta.fav,archived:false,photos:[],
   created:Date.now(),updated:Date.now()};
- st.boards.push(b);await saveBoard(b);return b}
+ if(!meta.worn)await osLay(b,items);st.boards.push(b);await saveBoard(b);return b}
 
 /* ---- alternatives: same slot, close in colour and formality ---- */
 function alternativesFor(item,context=[]){
@@ -116,7 +102,7 @@ function renderOutfits(){const o=st.of,all=st.boards.filter(b=>b.type==='outfit'
   else if(act==='arch'){b.archived=!b.archived;await DB.put('boards',b);toast(b.archived?t('archivedT'):t('unarchivedT'));rer()}
   else if(act==='dup'){const n=JSON.parse(JSON.stringify(b));Object.assign(n,{id:uid(),name:`${b.name} (${t('copy')})`,created:Date.now(),updated:Date.now(),archived:false});n.elements.forEach(x=>x.id=uid());st.boards.push(n);await DB.put('boards',n);rer()}
   else if(act==='del'){if(await askConfirm(t('confirmDelBoard',{n:b.name}))){await deleteBoard(b);rer()}}
-  else openEditor(b.id)})}
+  else openOutfit(b)})}
 VIEWS.outfits=renderOutfits;
 
 Object.assign(S.en,{details:'Details',rating:'Rating',style:'Style',occasion:'Occasion',palette:'Colours',piecesN:'Pieces ({n})',outfitPhotos:'Photos of you wearing it',

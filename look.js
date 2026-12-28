@@ -32,7 +32,7 @@ renderTabs=function(){let bar=$('#mTabs');if(!bar){bar=document.createElement('n
  const sub=st.view!=='editor'&&!LK_TRIO.includes(st.view)&&!['home','me','tryon'].includes(st.view);back.hidden=!sub;
  back.innerHTML=sub?`<button class="lk-pill">${ic('back',18,'rtl-flip')} ${t(tab)}</button>`:''};
 const _setViewLk=setView;
-setView=async function(v){if(v!=='closet'&&BULK.on){BULK.on=false;BULK.sel.clear();$('#bulkBar')?.remove()}if(v==='tryon'&&st.view!=='tryon')TRY.from=st.view;await _setViewLk(v)};
+setView=async function(v){if(v!=='closet'&&BULK.on){BULK.on=false;BULK.sel.clear();$('#bulkBar')?.remove()}if(v==='tryon'&&st.view!=='tryon')TRY.from=st.view;if(v!=='tryon'){TRY.edit=null;TRY.load=null}await _setViewLk(v)};
 const lkSeg=()=>`<div class="lk-seg" role="tablist">${LK_TRIO.map(v=>`<button role="tab" aria-selected="${st.view===v}" class="${st.view===v?'on':''}" data-go="${v}">${t(v==='closet'?'lkClothes':v)}</button>`).join('')}</div>`;
 document.addEventListener('click',e=>{const b=e.target.closest('#view [data-go]');if(b)setView(b.dataset.go)});
 const lkAddSeg=()=>{const p=$('#view .page');if(p&&!$('.lk-seg',p))p.insertAdjacentHTML('afterbegin',lkSeg())};

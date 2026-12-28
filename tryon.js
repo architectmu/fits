@@ -265,7 +265,8 @@ const tryChoices=slots=>st.items.filter(i=>slots.includes(trySlot(i))&&tryOk(i))
 /* The model fills the screen. Swipe across the chest, the legs or the feet to change what is worn there: the pieces before and
    after wait at the edges. A layer button says which upper layer the chest changes, and opens its pieces in a strip. */
 const TRY_UP=['coat','outer','top','inner','dress'];
-VIEWS.tryon=async function(){const pid=curProf.id;if(TRY.pid!==pid){const m=(await DB.all('meta')).find(x=>x.id==='tryModel');Object.assign(TRY,{pid,on:{},open:true,coatOpen:true,tuck:null,slot:'',up:'outer',fav:false,base:null,own:m?.data||''});TRY.colors.clear();if(st.view!=='tryon')return}
+async function tryProfile(){const pid=curProf.id;if(TRY.pid!==pid){const m=(await DB.all('meta')).find(x=>x.id==='tryModel');Object.assign(TRY,{pid,on:{},open:true,coatOpen:true,tuck:null,slot:'',up:'outer',fav:false,edit:null,base:null,own:m?.data||''});TRY.colors.clear();}}
+VIEWS.tryon=async function(){await tryProfile();if(st.view!=='tryon')return;const ld=TRY.load&&st.boards.find(b=>b.id===TRY.load);TRY.load=null;if(ld){tryLoad(ld);TRY.edit.back=true}
  const slots=['coat','outer','top','inner','bottom','shoes',...TRY_SLOTS.filter(s=>!TRY_MAIN.includes(s)||s==='dress')].filter(s=>st.items.some(i=>trySlot(i)===s));if(!slots.includes(TRY.up))TRY.up=['outer',...TRY_UP].find(s=>slots.includes(s))||'outer';if(!slots.includes(TRY.slot))TRY.slot='';
  $('#view').innerHTML=`<div class="ty"><div class="ty-stage" id="tyStage"><div class="ty-side l" id="tyL"></div><div class="ty-side r" id="tyR"></div><div class="ty-fig" id="tyFig"></div></div>
   <div class="ty-head"><button class="lk-round" id="tyBack" aria-label="${t('back')}">${ic('back',22,'rtl-flip')}</button><span class="sp"></span><button class="ty-save" id="tySave" disabled>${t('save')}</button><button class="lk-round" id="tyMenu" aria-label="${t('mMore')}">${ic('lkDots',22)}</button></div>
@@ -275,9 +276,9 @@ VIEWS.tryon=async function(){const pid=curProf.id;if(TRY.pid!==pid){const m=(awa
  $('#tyChips').onclick=e=>{const k=e.target.closest('[data-s]')?.dataset.s;if(!k)return;TRY.slot=TRY.slot===k?'':k;if(TRY_UP.includes(k))TRY.up=k;tryRows();trySides()};
  $('#tyRows').onclick=e=>{const b=e.target.closest('[data-id]');if(b)tryWear(b.dataset.id)};
  $('#tyTg').onclick=e=>{const k=e.target.closest('[data-k]')?.dataset.k;if(k==='open')TRY.open=!TRY.open;else if(k==='coat')TRY.coatOpen=!TRY.coatOpen;else if(k==='tuck')TRY.tuck=!TRY.tucked;else return;tryDraw()};
- $('#tySave').onclick=trySave;$('#tyMenu').onclick=tryMenu;trySwipe($('#tyStage'));tryRows();
+ $('#tySave').onclick=()=>trySave();$('#tyMenu').onclick=tryMenu;trySwipe($('#tyStage'));tryRows();
  // the first time, start dressed: an empty model shows nothing to swipe
- if(!Object.keys(TRY.on).length)for(const s of ['outer','top','bottom','shoes']){const l=tryChoices([s]);if(l.length)TRY.on[s]=l[Math.min(l.length-1,1)].id}
+ if(!Object.keys(TRY.on).length&&!TRY.edit)for(const s of ['outer','top','bottom','shoes']){const l=tryChoices([s]);if(l.length)TRY.on[s]=l[Math.min(l.length-1,1)].id}
  try{if(!localStorage.getItem('fits-ty-hint')){$('#tyHint').hidden=false}}catch(e){}
  trySides();return tryDraw()};
 function tryWear(id,keep){const it=itemById(id);if(!it)return;const s=trySlot(it);if(TRY.on[s]===id&&!keep)delete TRY.on[s];else{TRY.on[s]=id;if(s==='dress')['top','inner','bottom'].forEach(k=>delete TRY.on[k]);else if(['top','inner','bottom'].includes(s))delete TRY.on.dress;if(s==='outer')TRY.open=true;if(s==='coat')TRY.coatOpen=true}tryMarks();trySides();tryDraw()}
@@ -320,7 +321,7 @@ function tryFilter(){const all=st.items.filter(i=>!TRY.slot||trySlot(i)===TRY.sl
 // put a saved outfit on the model
 function tryLooks(){const l=st.boards.filter(b=>b.type==='outfit'&&!b.archived&&outfitItems(b).length).sort((a,b)=>b.updated-a.updated);
  const md=modal(`<h2>${t('tyWearLook')}</h2>${l.length?`<div class="pick-grid">${l.map(b=>`<button class="pick" data-id="${b.id}">${b.thumb?`<img src="${b.thumb}" alt="" style="object-fit:contain">`:'<span class="ph"></span>'}<span>${esc(b.name)}</span></button>`).join('')}</div>`:`<p class="muted">${t('emptyOutfits')}</p>`}<div class="md-f"><button class="btn ghost" data-close>${t('close')}</button></div>`,{wide:true});
- md.onclick=e=>{const p=e.target.closest('.pick');if(!p)return;const b=st.boards.find(x=>x.id===p.dataset.id);closeModal();TRY.on={};for(const it of outfitItems(b)){const s=trySlot(it);if(!TRY.on[s])TRY.on[s]=it.id}TRY.open=b.wear?.open??true;TRY.coatOpen=b.wear?.coat??TRY.open;TRY.tuck=b.wear?.tuck??null;tryRows();trySides();tryDraw()}}
+ md.onclick=e=>{const p=e.target.closest('.pick');if(!p)return;const b=st.boards.find(x=>x.id===p.dataset.id);closeModal();tryLoad(b);tryRows();trySides();tryDraw()}}
 function tryMenu(){const md=modal(`<h2>${t('tryon')}</h2><div class="lk-list"><button data-m="looks"><span>${t('tyWearLook')}</span></button><button data-m="filter"><span>${t('lkFilter')}</span></button><button data-m="own"><span>${t('tyOwn')}</span></button>${TRY.own?`<button data-m="def"><span>${t('tyDef')}</span></button>`:''}<button data-m="clear"><span>${t('lkClear')}</span></button></div><p class="muted sm" id="tyMsg" style="line-height:1.6">${t('tyOwnHelp')}</p>`);
  md.onclick=async e=>{const m=e.target.closest('[data-m]')?.dataset.m;if(!m)return;if(m==='looks')tryLooks();else if(m==='filter')tryFilter();else if(m==='clear'){closeModal();TRY.on={};tryMarks();trySides();tryDraw()}
   else if(m==='def'){closeModal();await DB.del('meta','tryModel');TRY.own='';TRY.base=null;tryDraw()}
@@ -328,16 +329,7 @@ function tryMenu(){const md=modal(`<h2>${t('tryon')}</h2><div class="lk-list"><b
    try{const c=await cutout(downscale(await fileToImg(f),1400));if(c.width/c.height>.62)throw new Error(t('tyBad'));TRY.own=c.toDataURL('image/webp',.9);TRY.base=null;await DB.put('meta',{id:'tryModel',data:TRY.own});closeModal();tryDraw()}
    catch(err){$('#tyMsg',md).textContent=err.message}}}}
 const trySig=b=>b.elements.map(e=>[e.itemId||e.kind,e.x|0,e.y|0,e.w|0,e.r||0]).join('|');
-async function trySave(){const w=tryWorn();if(!w.length)return;const btn=$('#tySave');btn.disabled=true;
- try{const[W,H,bg]=SIZES.outfit,b={id:uid(),type:'outfit',name:`${t('untitledOutfit')} ${st.boards.filter(x=>x.type==='outfit').length+1}`,W,H,bg,elements:[],thumb:'',manq:true,created:Date.now(),updated:Date.now()};
-  for(const [,it] of w)b.elements.push({id:uid(),kind:'item',itemId:it.id,r:0,flip:false,...await mqPlace(b,it,it.img)});
-  b.wear={open:TRY.open,coat:TRY.coatOpen,tuck:TRY.tuck,sig:trySig(b)};await saveBoard(b);st.boards.push(b);toast(t('lkSavedAs',{n:b.name}))}
- catch(e){console.error(e);toast(e.message)}finally{btn.disabled=false}}
-// outfits saved here keep the picture of the model, until their pieces are moved by hand in the editor
-const _renderThumbTy=renderThumb;
-renderThumb=async function(b){if(b.wear&&b.wear.sig===trySig(b)&&TRY.pid===curProf?.id)try{const on={};for(const it of outfitItems(b)){const s=trySlot(it);if(!on[s])on[s]=it.id}
-  const {cv}=await tryCompose(on,b.wear),c=mkCanvas(640,640),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,640,640);const h=624,w=h*FG.W/FG.H;x.drawImage(cv,(640-w)/2,8,w,h);return c.toDataURL('image/webp',.86)}catch(e){console.warn(e)}
- return _renderThumbTy(b)};
+let trySave; // saving lives in outfit-sheet.js
 
 Object.assign(S.en,{tyHint:'Swipe on the chest, legs or shoes to change them · double tap to zoom',ty_coat:'Coats',ty_outer:'Jackets & Blazers',ty_top:'Tops',ty_inner:'Shirts & Tees',ty_dress:'Dresses',ty_bottom:'Trousers',ty_shoes:'Shoes',ty_tie:'Ties',ty_belt:'Belts',ty_hat:'Hats',ty_scarf:'Scarves',ty_glasses:'Glasses',ty_watch:'Watches',ty_bag:'Bags',ty_jewelry:'Jewelry',ty_acc:'Accessories',ty_other:'Other',
  tyCoatOpen:'Open coat',tyCoatClose:'Close coat',tyOpen:'Open jacket',tyClose:'Close jacket',tyTuck:'Tuck in',tyUntuck:'Untuck',tyWearLook:'Wear a saved outfit',tyOwn:'Use my own photo',tyDef:'Back to the default model',tyBad:'The whole body needs to be in the photo, standing straight.',

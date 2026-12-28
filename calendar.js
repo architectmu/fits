@@ -68,7 +68,7 @@ function openDay(key){const p=planAt(key,true),b=boardOf(p),outs=st.boards.filte
  $('#dmChange',md).onclick=()=>{$('#dmPick',md).hidden=!$('#dmPick',md).hidden};
  $('#dmPick',md).onclick=async e=>{const x=e.target.closest('.pick');if(!x)return;p.outfit=x.dataset.id;await savePlans();closeModal();renderCalendar();openDay(key)};
  if($('#dmRemove',md))$('#dmRemove',md).onclick=async()=>{p.outfit=null;p.worn=false;await savePlans(key);closeModal();renderCalendar()};
- if($('#dmOpen',md))$('#dmOpen',md).onclick=()=>{closeModal();st.view='planner';openEditor(b.id)};
+ if($('#dmOpen',md))$('#dmOpen',md).onclick=()=>tryEdit(b);
  if($('#dmWorn',md))$('#dmWorn',md).onchange=async e=>{p.worn=e.target.checked;await savePlans();renderCalendar();toast(p.worn?t('markedWorn'):t('unmarkedWorn'))};
  if($('#dmAsk',md))$('#dmAsk',md).onclick=()=>{const dress=p.events.find(x=>x.dress)?.dress;closeModal();if(window.stylistFor)stylistFor({date:key,occ:dress})}}
 
