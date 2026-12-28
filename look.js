@@ -167,6 +167,8 @@ button{-webkit-tap-highlight-color:transparent}
 #tyRows{min-width:0}.ty-row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-inline:calc(50% - 32px)}.ty-row button{flex:none;width:64px;height:72px;border:2px solid transparent;border-radius:16px;background:none;padding:4px}.ty-row img{width:100%;height:100%;object-fit:contain;opacity:.55;transition:opacity .3s}.ty-row .on{border-color:var(--shine);background:var(--glass)}.ty-row .on img{opacity:1}.ty-row p{margin:auto}
 .ty-save{border:0;border-radius:999px;min-height:44px;padding:0 22px;background:#2c2c2e;color:#fff;font-size:15px;font-weight:600;flex:none}.ty-save:disabled{opacity:.4}[data-theme=dark] .ty-save{background:#f5f5f7;color:#1d1d1f}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .ty-save{background:#f5f5f7;color:#1d1d1f}}
 @media(max-width:1200px){.ty{position:fixed;inset:0;z-index:5;padding-top:env(safe-area-inset-top)}.ty-head{top:calc(10px + env(safe-area-inset-top))}.ty-tg{top:calc(66px + env(safe-area-inset-top))}.ty-dock{padding-bottom:calc(10px + env(safe-area-inset-bottom))}}
+/* on a phone, Save waits under the menu so it never covers a hat */
+@media(max-width:760px){.ty-save{position:absolute;top:54px;inset-inline-end:0}.ty-tg{top:calc(118px + env(safe-area-inset-top))}}
 @media(prefers-reduced-motion:reduce){.ty-fig,.ty-side button,.ty-cv{transition:none;animation:none}}
 @media(max-width:700px){.bcard .bthumb img{box-sizing:border-box;padding-top:46px;object-fit:contain}}
 /* floating glass tab bar */

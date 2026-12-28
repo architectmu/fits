@@ -1,7 +1,8 @@
 'use strict';
 /* Try on: a photo model that wears the closet. It knows the order clothes go on — shirt, tie, knit, jacket — so a jacket
    goes over the sweater and is worn open to show both; shirts tuck under a belt; hands come out of the longest sleeve.
-   The default model is a generated, fictional person (model.webp). A profile can use its own standing photo instead:
+   The figure is a shop mannequin (mannequin.webp), and worn pictures keep
+   their own proportions on it: they are scaled evenly, never stretched. A profile can use its own standing photo instead:
    it is kept in the profile's private data (meta 'tryModel'), never in the app's files. */
 
 const TRY={pid:null,on:{},open:true,tuck:null,slot:'',up:'outer',zoom:null,from:'closet',fav:false,colors:new Set(),base:null,own:''};
@@ -17,15 +18,12 @@ const FG={W:640,H:1330,ox:108,oy:44,cx:238,mw:440,mh:1250,up:8};
 const tryPoly=(x,l)=>{x.beginPath();l.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath()};
 const HAND_L=[[44,612],[96,612],[92,640],[99,652],[108,668],[111,684],[114,700],[114,722],[101,729],[110,748],[104,760],[44,760]],HAND_R=[[428,612],[380,612],[377,640],[368,654],[360,668],[356,690],[350,710],[351,722],[363,730],[363,760],[428,760]];
 const ARM_L=[[0,300],[118,300],[121,390],[114,440],[110,470],[106,500],[102,540],[98,580],...HAND_L.slice(1,-1),[0,760]],ARM_R=[[440,300],[352,300],[356,390],[362,440],[370,480],[376,520],[381,570],...HAND_R.slice(1,-1),[440,760]];
-async function tryBase(){if(TRY.base)return TRY.base;const im=await loadImg(TRY.own||'model.webp'),c=mkCanvas(FG.mw,FG.mh),x=c.getContext('2d');
+// the mannequin's parts: arms and hands apart from the body, so a hand can sit where a sleeve ends
+const mirror=l=>l.map(([a,b])=>[476-a,b]),MQ_ARM=[[0,150],[131,196],[131,330],[134,420],[126,520],[117,640],[117,720],[0,720]],MQ_HAND=[[0,551],[122,551],[117,640],[117,720],[0,720]],MQ_TORSO=[[90,-20],[386,-20],[386,160],[345,206],[343,330],[338,420],[352,640],[124,640],[138,420],[133,330],[131,206],[90,160]],WRIST=[77,390,561];
+async function tryBase(){if(TRY.base)return TRY.base;const own=!!TRY.own,im=await loadImg(TRY.own||'mannequin.webp'),c=mkCanvas(FG.mw,FG.mh),x=c.getContext('2d');
  // someone's own photo: head to toe fills the same height, centred on the same line
- if(TRY.own){const s=FG.mh/im.naturalHeight,w=im.naturalWidth*s;x.drawImage(im,FG.cx-w/2-6,0,w,FG.mh)}else x.drawImage(im,0,0);
- // the default model wears dark shorts: hands and shorts are kept apart, so hands can move to where a sleeve ends
- const h=mkCanvas(FG.mw,FG.mh),b=mkCanvas(FG.mw,FG.mh);TRY.hands=TRY.legs=c;
- if(!TRY.own){const y0=600,n=185,d=x.getImageData(0,y0,FG.mw,n),e=new ImageData(new Uint8ClampedArray(d.data),FG.mw,n);
-  for(let i=0;i<d.data.length;i+=4){const p=d.data,skin=p[i]-p[i+2]>16&&p[i]>58;if(skin){const X=i/4%FG.mw,Y=y0+(i/4/FG.mw|0)-FG.up;if(X>103&&X<371&&Y>638)e.data.set([33,35,39],i);else e.data[i+3]=0}else p[i+3]=0}
-  const hx=h.getContext('2d'),bx=b.getContext('2d');hx.drawImage(c,0,0);hx.putImageData(d,0,y0);bx.drawImage(c,0,0);bx.putImageData(e,0,y0);TRY.hands=h;TRY.legs=b}
- return TRY.base=c}
+ if(own){const s=FG.mh/im.naturalHeight,w=im.naturalWidth*s;x.drawImage(im,FG.cx-w/2-6,0,w,FG.mh)}else x.drawImage(im,0,0);
+ FT=own?FIT_OWN:FIT_MQ;BODY=FT.body;shapeCache.clear();return TRY.base=c}
 
 /* ---------- fitting a garment to the body ----------
    A closet photo shows the piece flat, sleeves spread. The outline is read row by row, then every row is reshaped so the
@@ -33,9 +31,15 @@ async function tryBase(){if(TRY.base)return TRY.base;const im=await loadImg(TRY.
 const curve=pts=>y=>{if(y<=pts[0][0])return pts[0][1];for(let i=1;i<pts.length;i++)if(y<=pts[i][0]){const[a,b]=pts[i-1],[c,d]=pts[i];return b+(d-b)*(y-a)/(c-a)}return pts[pts.length-1][1]};
 const clampN=(v,a,b)=>Math.max(a,Math.min(b,v)),mixN=(a,b,k)=>a+(b-a)*k,easeN=k=>{k=clampN(k,0,1);return k*k*(3-2*k)};
 // half widths of the model around its centre line
-const BODY={arm:curve([[150,46],[176,52],[190,74],[205,103],[222,131],[240,149],[262,162],[300,173],[345,181],[372,184],[440,182],[508,190],[560,188],[610,184],[700,184]]),
+const BODY_OWN={arm:curve([[150,46],[176,52],[190,74],[205,103],[222,131],[240,149],[262,162],[300,173],[345,181],[372,184],[440,182],[508,190],[560,188],[610,184],[700,184]]),
  armIn:curve([[330,118],[396,122],[440,128],[476,137],[508,138],[540,145],[600,150],[640,152]]),torso:curve([[330,115],[400,110],[480,108],[560,112],[620,120],[680,132],[760,138],[900,142],[1100,152]]),
  hip:curve([[588,106],[640,123],[700,134],[760,136],[850,134],[950,132],[1100,127],[1200,124]])};
+const BODY_MQ={arm:curve([[150,38],[168,43],[180,60],[192,84],[204,115],[216,140],[228,150],[240,155],[264,161],[300,165],[360,168],[420,174],[480,180],[540,178],[600,178]]),armIn:curve([[330,106],[390,114],[450,119],[480,123],[510,128],[540,134],[570,140],[600,146]]),
+ torso:curve([[330,103],[420,96],[450,96],[510,102],[570,108],[630,113],[720,110],[900,112],[1100,120]]),hip:curve([[500,101],[540,105],[600,111],[660,112],[750,103],[840,96],[960,103],[1080,92],[1200,95]])};
+// where the clothes end on each figure: waist, trouser top and seat, sleeve ends, lowest and highest hem of each layer
+const FIT_OWN={body:BODY_OWN,waist:606,top:590,half:110,seat:[728,764],cuff:[636,656],short:[340,430],hem:{dress:[800,1080],long:[880,1080],outer:[655,765],top:[640,692],inner:[648,704]}},
+ FIT_MQ={body:BODY_MQ,waist:548,top:504,half:104,seat:[640,676],cuff:[572,592],short:[330,400],hem:{dress:[740,1060],long:[860,1080],outer:[596,712],top:[572,628],inner:[590,650]}};
+let FT=FIT_MQ,BODY=BODY_MQ;
 // a piece can carry a generated picture of it being worn; the closed jacket still uses the plain photo
 // it.worn: the piece photographed on a body; ignored once the piece gets a new photo
 const wornTag=s=>s.length+':'+s.slice(-12),wornOf=it=>it.worn&&(!it.wornOf||it.wornOf===wornTag(it.img||''))?it.worn:'';
@@ -54,15 +58,15 @@ function tryOutline(g){if(g.ol)return g.ol;const{d,w,bh,y0,bw}=g,H=bw/2,min=Math
    out[r]=last;inn[r]=first<0?0:first;te[r]=end<0?0:end;si[r]=end<0?0:st}
   // lowest point of the sleeve
   const n=H*.66;let cuff=0;for(let r=bh-1;r>=0;r--)if(out[r]>H-Math.max(3,H*.3)&&out[r]>0){cuff=r;break}
-  // on a worn picture the arms hang: the cuff is where the outline drops from the sleeve back to the body
-  if(g.worn&&bh>40){let mx=0;for(let r=Math.round(bh*.2);r<bh;r++)mx=Math.max(mx,out[r]);const hs=[...out.slice(Math.round(bh*.9),Math.round(bh*.98))].sort((a,b)=>a-b)[Math.round(bh*.04)]||0;if(mx-hs>H*.06)for(let r=bh-1;r>bh*.2;r--)if(out[r]>hs+(mx-hs)*.55){cuff=r;break}}
+  // on a worn picture, or a long coat laid flat, the arms hang: the cuff is where the outline drops from the sleeve back to the body
+  if((g.worn||g.r<.72)&&bh>40){let mx=0;for(let r=Math.round(bh*.2);r<bh;r++)mx=Math.max(mx,out[r]);const hs=[...out.slice(Math.round(bh*.9),Math.round(bh*.98))].sort((a,b)=>a-b)[Math.round(bh*.04)]||0;if(mx-hs>H*.06)for(let r=bh-1;r>bh*.2;r--)if(out[r]>hs+(mx-hs)*.55){cuff=r;break}}
   const gaps=[...te.keys()].filter(r=>te[r]&&r>bh*.3);let body=0;if(gaps.length>bh*.05)body=gaps.map(r=>te[r]).sort((a,b)=>a-b)[gaps.length>>1];
   else if(cuff<bh*.92){let m=0,k=0;for(let r=Math.min(bh-2,cuff+Math.round(bh*.03));r<bh*.985;r++){m+=out[r];k++}body=k?m/k:H*.62}else body=H*.62;
   return {out,te,si,inn,cuff,body,gap:gaps.length>bh*.05}};
  const L=side(-1),Rr=side(1),smooth=(f,n)=>{const o=new Float32Array(f.length);for(let i=0;i<f.length;i++){let s=0,k=0;for(let j=Math.max(0,i-n);j<=Math.min(f.length-1,i+n);j++){s+=f[j];k++}o[i]=s/k}return o},n=Math.round(bh*.008)+1;
  L.out=smooth(L.out,n);Rr.out=smooth(Rr.out,n);const wide=r=>(L.out[r]+Rr.out[r])/2,at=Math.round(bh*.22);let sf=0;while(sf<at&&wide(sf)<wide(at)*.72)sf++;
  return g.ol={L,R:Rr,sf,wide,sleeveless:!L.gap&&!Rr.gap&&g.r<.8&&wide(Math.round(bh*.16))>=wide(Math.round(bh*.85))*.845}}
-const FITW=520,WAIST=606,SLIM=.91;
+const FITW=520;
 function tryPaint(H,y0,fn){const c=mkCanvas(FITW,Math.max(1,Math.ceil(H))),x=c.getContext('2d'),im=x.createImageData(c.width,c.height),o=im.data;fn((g,X,Y,sx,sy,al)=>{const{d,w,h}=g;if(sx<0||sy<0||sx>w-1||sy>h-1)return;const a=sx|0,b=sy|0,fx=sx-a,fy=sy-b,i=(b*w+a)*4,j=a<w-1?4:0,k=b<h-1?w*4:0,q=(Y*FITW+X)*4;
   const w0=(1-fx)*(1-fy)*d[i+3],w1=fx*(1-fy)*d[i+j+3],w2=(1-fx)*fy*d[i+k+3],w3=fx*fy*d[i+j+k+3],A=w0+w1+w2+w3;if(A<1)return;for(let n=0;n<3;n++)o[q+n]=(d[i+n]*w0+d[i+j+n]*w1+d[i+k+n]*w2+d[i+j+k+n]*w3)/A;o[q+3]=A*al});x.putImageData(im,0,0);return c}
 /* Under a jacket a top sits high and short: its neck opening comes up to the throat and its hem stops at the waist, so nothing
@@ -75,7 +79,16 @@ function tryUnder(p,hem,neck){const k=hem+'-'+neck,memo=p.un||(p.un={});if(memo[
 const LONG_COAT=/coat|trench|parka|بالطو|معطف/i,EASE={inner:3,top:5,dress:4,outer:10};
 /* A generated picture already shows the piece on a body, so it keeps its own folds: it is only scaled and set on the shoulders,
    and the sleeves drift to where the model's wrists are. */
-function tryWornUpper(g,it,slot){const memo=g.fit||(g.fit={});if(memo.w)return memo.w;const ol=tryOutline(g),{bh}=g,outer=slot==='outer',long=outer&&(it.category==='coats'||bh>g.bw*1.45);let e={inner:-3,top:1,dress:0,outer:7}[slot]||1;
+function tryWornMq(g,it,slot){const memo=g.fit||(g.fit={});if(memo.m)return memo.m;const ol=tryOutline(g),{bh}=g,outer=slot==='outer',long=outer&&(it.category==='coats'||bh>g.bw*1.45),less=ol.sleeveless&&!outer;
+ const chest=ol.wide(Math.round(bh*(long?.2:.32)));let sh=0;while(sh<bh*.3&&ol.wide(sh)<chest*.74)sh++;
+ const cuffR=Math.max(ol.L.cuff,ol.R.cuff),E={inner:2,top:6,dress:3,outer:12}[slot]||4;let S=((less?112:164)+E)/Math.max(1,chest);
+ // short sleeves stand away from the arms, so there the body of the piece gives the size
+ if(!less&&208+(cuffR-sh)*S<480)S=clampN((108+E)/Math.max(1,ol.wide(Math.round(bh*.72))),S,S*1.3);const y=Math.max(208-sh*S,outer?134:150),sleeve=less?0:y+cuffR*S>480?1:2,H=bh*S,W=(g.bw+2)*S,q=g.sw/g.bw;
+ const c=mkCanvas(FITW,Math.ceil(H)+1),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(g.im,g.sx,g.sy,g.sw,g.sh,FITW/2-(g.mid-g.x0)*S,0,g.bw*S,H);
+ // the middle of each sleeve's end: the hand goes there
+ const hand=[ol.L,ol.R].map((sd,i)=>{const r=Math.max(0,sd.cuff-Math.round(bh*.02)),o=sd.out[r]*S,w=clampN(sd.si[r]?o-sd.si[r]*S:40,30,54);return[FG.cx+(i?1:-1)*(o-w/2),y+sd.cuff*S]});
+ return memo.m={c,x:FG.cx-FITW/2,y,w:FITW,h:H,cuff:sleeve?y+cuffR*S:0,hand,long:sleeve===1,sleeveless:!sleeve,hem:y+H,worn:true}}
+function tryWornUpper(g,it,slot){if(!TRY.own)return tryWornMq(g,it,slot);const memo=g.fit||(g.fit={});if(memo.w)return memo.w;const ol=tryOutline(g),{bh}=g,outer=slot==='outer',long=outer&&(it.category==='coats'||bh>g.bw*1.45);let e={inner:-3,top:1,dress:0,outer:7}[slot]||1;
  let m=0;for(let r=0;r<bh;r++)m=Math.max(m,ol.wide(r));const cuffR=Math.max(ol.L.cuff,ol.R.cuff),sl=g.r>.62||long,at=cuffR/bh,less=ol.sleeveless&&!outer;
  // shoulder line: where the outline first gets as wide as the shoulders
  const chest=ol.wide(Math.round(bh*(long?.2:.32)));if(slot==='inner'&&cuffR<bh*.6)e=5;let sh=0;while(sh<bh*.3&&ol.wide(sh)<chest*.74)sh++;
@@ -88,8 +101,8 @@ function tryWornUpper(g,it,slot){const memo=g.fit||(g.fit={});if(memo.w)return m
    const lim=Math.max(out,out+dx)+2;for(let u=s>0?1:0;u<=lim&&u<FITW/2;u++){const k=out+dx>b0?clampN((u-b0)/Math.max(1,out+dx-b0),0,1):0,src=u-dx*k;px(g,Math.round(FITW/2+s*u),Y,g.mid+s*src/S,g.y0+r,1)}}}});
  return memo.w={c,x:FG.cx-FITW/2,y:Y0,w:FITW,h:H,cuff:cuffY,long:sleeve===1,sleeveless:!sleeve,hem:Y0+H,worn:true}}
 function tryUpper(g,it,slot,open=false){if(g.worn)return tryWornUpper(g,it,slot);const key=slot+(open?'o':''),memo=g.fit||(g.fit={});if(memo[key])return memo[key];const ol=tryOutline(g),e=EASE[slot],outer=slot==='outer',{bh}=g,long=outer&&(it.category==='coats'||g.r<.62&&LONG_COAT.test(it.name||''));
- const S=(150+e)/Math.max(1,ol.wide(Math.min(bh-1,ol.sf+Math.round(bh*.07)))),hN=S*bh,sf=ol.sf/bh,Y0=clampN(214-sf*hN,132,outer?180:186),lim=slot==='dress'?[800,1080]:long?[880,1080]:outer?[655,765]:slot==='top'?[640,692]:[648,704],hem=clampN(Y0+hN,...lim);
- const nat=Math.max(ol.L.cuff,ol.R.cuff)/bh*hN+Y0,sleeve=ol.sleeveless&&!outer?0:nat>500?1:2,cuffY=sleeve===1?clampN(nat,636,656+(outer?4:0)):sleeve===2?clampN(nat,340,430):0;
+ const S=(150+e)/Math.max(1,ol.wide(Math.min(bh-1,ol.sf+Math.round(bh*.07)))),hN=S*bh,sf=ol.sf/bh,Y0=clampN(214-sf*hN,132,outer?180:186),lim=FT.hem[long?'long':slot],hem=clampN(Y0+hN,...lim);
+ const nat=Math.max(ol.L.cuff,ol.R.cuff)/bh*hN+Y0,sleeve=ol.sleeveless&&!outer?0:nat>500?1:2,cuffY=sleeve===1?clampN(nat,FT.cuff[0],FT.cuff[1]+(outer?4:0)):sleeve===2?clampN(nat,...FT.short):0;
  const bottom=Math.max(hem,cuffY),fT=curve([[Y0,0],[214,Math.max(.001,sf)],[hem,1]]),SK=side=>curve([[Y0,0],[214,Math.max(.001,sf)],[cuffY,side.cuff/bh],[cuffY+60,Math.min(1,side.cuff/bh+.12)]]);
  const c=tryPaint(bottom-Y0+2,Y0,px=>{for(const[s,sd] of [[-1,ol.L],[1,ol.R]]){const fS=sleeve?SK(sd):fT;for(let Y=0;Y<bottom-Y0+1;Y++){const y=Y0+Y,rt=clampN(fT(y)*bh,0,bh-1),rs=clampN(fS(y)*bh,0,bh-1),it_=rt|0,is=rs|0,has=sleeve&&y<=cuffY,al=easeN((y-285)/65);
    if(y>hem+1&&!has)continue;const op=open?16+36*Math.pow(clampN((y-172)/190,0,1),.8)+clampN((y-362)/40,0,10):0;
@@ -102,11 +115,12 @@ function tryUpper(g,it,slot,open=false){if(g.worn)return tryWornUpper(g,it,slot)
     else{if(!has||u<aI)continue;su=mixN(sI,out,(u-aI)/Math.max(1,oT-aI));row=rs}
     px(g,X,Y,g.mid+s*su,g.y0+row,!has||gapped&&u<=tT?clampN(edge-u+.5,0,1)||1:1)}}}});
  return memo[key]={c,x:FG.cx-FITW/2,y:Y0,w:FITW,h:bottom-Y0,cuff:cuffY,long:sleeve===1,sleeveless:!sleeve,hem}}
-function tryTrousers(g,shorts,shoes){const key='b'+(shorts?1:0)+(shoes?1:0),memo=g.fit||(g.fit={});if(memo[key])return memo[key];const ol=tryOutline(g),{bh,d,w}=g,Y0=g.worn?580:590;
+function tryTrousers(g,shorts,shoes){const key='b'+(shorts?1:0)+(shoes?1:0),memo=g.fit||(g.fit={});if(memo[key])return memo[key];const ol=tryOutline(g),{bh,d,w}=g,Y0=FT.top-(g.worn&&TRY.own?10:0);
+ if(g.worn&&!TRY.own&&!shorts){const S=(FT.half+8)/Math.max(1,ol.wide(Math.round(bh*.03))),hem=shoes?1200:1206,c=mkCanvas(FITW,hem-Y0+1),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(g.im,g.sx,g.sy,g.sw,g.sh,FITW/2-(g.mid-g.x0)*S,0,g.bw*S,hem-Y0);return memo[key]={c,x:FG.cx-FITW/2,y:Y0,hem}}
  // the split between the legs, from the bottom up
  const inn=Array.from({length:bh},(_,r)=>Math.min(ol.L.inn[r],ol.R.inn[r]));let cr=Math.round(bh*.97);while(cr>bh*.2&&inn[cr]>1)cr--;const split=cr<bh*.95&&cr>bh*.2,cf=split?cr/bh:shorts?.6:.34;
- const S=110/Math.max(1,ol.wide(Math.round(bh*.03))),hN=S*bh,hem=shorts?clampN(Y0+hN,815,885):shoes?1200:1192,cY=clampN(Y0+cf*hN,728,shorts?770:764),f=curve([[Y0,0],[cY,cf],[hem,1]]);
- const c=tryPaint(hem-Y0+2,Y0,px=>{for(const[s,sd] of [[-1,ol.L],[1,ol.R]])for(let Y=0;Y<=hem-Y0;Y++){const y=Y0+Y,r=clampN(f(y)*bh,0,bh-1),i=r|0,B=BODY.hip(y),out=sd.out[i],oT=B+clampN(out*S-B,2,y<760?9:mixN(9,30,easeN((y-760)/300))),iS=y>cY?sd.inn[i]:0,iT=iS?clampN(iS*S,1,46):0;
+ const S=FT.half/Math.max(1,ol.wide(Math.round(bh*.03))),hN=S*bh,hem=shorts?clampN(Y0+hN,TRY.own?815:760,TRY.own?885:850):shoes?1200:1192,cY=clampN(Y0+cf*hN,FT.seat[0],FT.seat[1]+(shorts?6:0)),f=curve([[Y0,0],[cY,cf],[hem,1]]);
+ const c=tryPaint(hem-Y0+2,Y0,px=>{for(const[s,sd] of [[-1,ol.L],[1,ol.R]])for(let Y=0;Y<=hem-Y0;Y++){const y=Y0+Y,r=clampN(f(y)*bh,0,bh-1),i=r|0,B=BODY.hip(y),out=sd.out[i],oT=B+clampN(out*S-B,2,y<FT.seat[1]?9:mixN(9,30,easeN((y-FT.seat[1])/300))),iS=y>cY?sd.inn[i]:0,iT=iS?clampN(iS*S,1,46):0;
    for(let u=0;u<=oT+1;u++){const al=Math.min(1,oT+1-u,iT?u+1-iT:1);if(s>0&&!u||al<=0)continue;px(g,Math.round(FITW/2+s*u),Y,g.mid+s*mixN(iS,out,clampN((u-iT)/Math.max(1,oT-iT),0,1)),g.y0+r,al)}}});
  return memo[key]={c,x:FG.cx-FITW/2,y:Y0,hem}}
 const trySolid=(g,w,h)=>{const c=mkCanvas(Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));c.getContext('2d').drawImage(g.im,g.sx,g.sy,g.sw,g.sh,0,0,c.width,c.height);return c};
@@ -128,22 +142,36 @@ function tryTie(g){if(g.tie)return g.tie;const{d,w,bh,y0}=g,N=48,ed=[];for(let r
   if(y>=K1-6&&y<=END){const k=clampN((y-K1)/(END-K1-26),0,1),hw=mixN(10,W1/2,Math.pow(k,.6)),al=clampN((hw-ax)*Z,0,1);if(al>0){const p=at(N/2+dx*sc,H-1-(END-y)*sc),A=p[3]/255*al;if(A>.02){const e=ax/hw,near=Math.max(0,1-(y-K1)/46),dim=near*Math.exp(-dx*dx/9)*.42,under=Math.max(0,1-(y-K1)/9)*.45;dot(X,Y,p,(1.06-.3*Math.pow(e,3))*(1-dim)*(1-under)+near*.1*Math.exp(-Math.pow((ax-6)/2.5,2)),A)}}}
   // the knot, its cloth turned across the blade's
   if(y>=K0&&y<=K1){const k=(y-K0)/(K1-K0),hw=mixN(18.5,11,k)+1.6*Math.sin(k*Math.PI),low=K1-1.5*Math.pow(ax/11,2),al=clampN((hw-ax)*Z,0,1)*clampN((low-y)*Z,0,1);if(al>0){const ry=y-(K0+K1)/2,p=at(N/2+(dx*cs-ry*sn)*sc,(top+full)/2+(dx*sn+ry*cs)*sc),e=ax/hw,cr=Math.exp(-Math.pow((dx-9+k*13)/1.3,2))*.13*(1-k);p[3]=255;dot(X,Y,p,1.12-.42*Math.pow(e,2.6)-.2*Math.pow(k,4)-.22*Math.pow(1-k,5)-cr,Math.max(al,o[(Y*c.width+X)*4+3]/255))}}}}
- x.putImageData(im,0,0);return g.tie={c,x:FG.cx-CW/2,y:170,w:CW,h:CH}}
+ x.putImageData(im,0,0);const k=TRY.own?1:.92;return g.tie={c,x:FG.cx-CW*k/2,y:174,w:CW*k,h:CH*(TRY.own?1:.82)}}
+
+/* Gloves are never pasted next to the figure: their leather is laid on the mannequin's own hands, with the hands' light on it. */
+const tryGlove=it=>/glove|mitten|قفاز|جلافز|جلوفز|جوانتي/i.test((it.name||'')+' '+(it.nameAr||''));
+function tryHand(k,g){const key='hand'+k,memo=g?g.fit||(g.fit={}):TRY;if(memo[key]&&(g||memo.handOf===TRY.base))return memo[key];
+ const c=mkCanvas(FG.mw,FG.H),x=c.getContext('2d'),cut=(cx,p)=>{cx.save();tryPoly(cx,k?mirror(p):p);cx.clip();cx.drawImage(TRY.base,0,-FG.up);cx.restore()};cut(x,MQ_HAND);
+ if(!g){TRY.handOf=TRY.base;return TRY[key]=c}
+ // a little thicker than the bare hand
+ const f=mkCanvas(FG.mw,FG.H),y=f.getContext('2d');for(let a=0;a<12;a++)y.drawImage(c,Math.cos(a*Math.PI/6)*1.8,Math.sin(a*Math.PI/6)*1.6);
+ const X=k?352:36,W=88,Y=532,H=162,one=trySolid(g,W,H*1.0),t=mkCanvas(W,H),tx=t.getContext('2d'),d=g.d;let r=0,gg=0,b=0,n=0;for(let i=0;i<d.length;i+=388)if(d[i+3]>240){r+=d[i];gg+=d[i+1];b+=d[i+2];n++}n=n||1;
+ tx.fillStyle=`rgb(${r/n|0},${gg/n|0},${b/n|0})`;tx.fillRect(0,0,W,H);
+ // one glove of the pair, fingers down
+ const half=g.r>.9?g.sw*.48:g.sw;tx.save();tx.translate(W/2,H/2);tx.rotate(Math.PI);tx.drawImage(g.im,g.sx+(k?0:g.sw-half),g.sy,half,g.sh,-W/2,-H/2,W,H);tx.restore();
+ y.globalCompositeOperation='source-atop';y.drawImage(t,X,Y);y.globalCompositeOperation='multiply';for(let i=0;i<3;i++)y.drawImage(c,0,0);y.globalCompositeOperation='source-over';
+ return memo[key]=f}
 
 /* ---------- dressing: draws the figure with everything on, in the order it's worn ---------- */
 // one shoe of a worn pair: its share of the picture and its size on the figure
 function shoeFit(g){if(g.sf)return g.sf;const ol=tryOutline(g),q=g.sw/g.bw,inn=Math.min(...[...ol.L.inn].filter((v,i)=>v>0&&i>g.bh*.5),g.bw*.2),one=(g.bw/2-inn)*q,w=94,h=Math.min(190,w*g.sh/one);return g.sf={sw:one,w,h}}
 // the middle of each trouser leg at the hem
 function tryHem(q){if(q.mid)return q.mid;const w=q.c.width,m=w>>1,y=Math.max(0,q.c.height-16),d=q.c.getContext('2d').getImageData(0,y,w,1).data,side=s=>{let a=null,b=null;for(let u=1;u<m;u++)if(d[(m+s*u)*4+3]>120){a??=u;b=u}return a===null?66:clampN((a+b)/2,56,84)};return q.mid=[q.x+m-side(-1),q.x+m+side(1)]}
-async function tryCompose(on,o={}){const worn=tryWorn(on),W={};for(const [s,it] of worn){try{W[s]={it,g:await tryShape(it,tryPic(it,s!=='outer'||o.open!==false))}}catch(e){console.warn(e)}}
- const base=await tryBase(),cv=mkCanvas(FG.W,FG.H),x=cv.getContext('2d');x.imageSmoothingQuality='high';const spots={};
+async function tryCompose(on,o={}){const base=await tryBase(),own=!!TRY.own;const worn=tryWorn(on),W={};for(const [s,it] of worn){try{W[s]={it,g:await tryShape(it,tryPic(it,s!=='outer'||o.open!==false))}}catch(e){console.warn(e)}}
+ const cv=mkCanvas(FG.W,FG.H),x=cv.getContext('2d');x.imageSmoothingQuality='high';const spots={};
  if(o.bg){x.fillStyle=o.bg;x.fillRect(0,0,FG.W,FG.H)}
  x.translate(FG.ox,FG.oy);
  const shade=(b,y,a)=>{x.shadowColor=`rgba(0,0,0,${a})`;x.shadowBlur=b;x.shadowOffsetY=y},flat=()=>{x.shadowColor='transparent';x.shadowBlur=0;x.shadowOffsetY=0};
  const put=(c,X,Y,b=7,y=3,a=.3)=>{shade(b,y,a);x.drawImage(c,X,Y);flat()},mark=(s,X,Y)=>{spots[s]=[X,Y]};
- const clip=(p,fn)=>{x.save();tryPoly(x,p);x.clip();fn();x.restore()},model=(m=base)=>x.drawImage(m,0,-FG.up),hands=()=>model(TRY.hands),legs=()=>model(TRY.legs);
+ const clip=(p,fn)=>{x.save();tryPoly(x,p);x.clip();fn();x.restore()},model=()=>x.drawImage(base,0,-FG.up);
  for(const s of ['outer','top','inner','dress'])if(W[s])Object.assign(W[s],{p:tryUpper(W[s].g,W[s].it,s,s==='outer'&&o.open!==false)});
- for(const k of ['top','inner'])if(W[k]){if(W.outer?.p.long)W[k].p=tryUnder(W[k].p,WAIST,238);else if(k==='top'&&W[k].p.sleeveless&&W[k].p.hem>640)W[k].p=tryUnder(W[k].p,640,262)}
+ for(const k of ['top','inner'])if(W[k]){if(W.outer?.p.long)W[k].p=tryUnder(W[k].p,FT.waist,238);else if(k==='top'&&W[k].p.sleeveless&&W[k].p.hem>FT.waist+34)W[k].p=tryUnder(W[k].p,FT.waist+34,262)}
  const cover=W.outer?.p.long?W.outer:W.top?.p.long?W.top:W.inner?.p.long?W.inner:W.dress?.p.long?W.dress:null,upper=W.top||W.inner||W.dress,vest=W.outer&&!W.outer.p.long;
  const open=!!W.outer&&o.open!==false,shorts=W.bottom&&(W.bottom.it.category==='shorts'||W.bottom.g.r>.82);
  const tucked=!!W.bottom&&!!(W.inner)&&(o.tuck??!!(W.belt||W.tie||(W.outer&&W.outer.it.category==='blazers'&&W.inner.it.category==='shirts')));
@@ -153,12 +181,18 @@ async function tryCompose(on,o={}){const worn=tryWorn(on),W={};for(const [s,it] 
  if(open){const p=W.outer.p,q=tryUpper(W.outer.g,W.outer.it,'outer'),c=mkCanvas(q.c.width,q.c.height);c.getContext('2d').drawImage(q.c,0,0);tryTint(c,'rgba(12,12,14,.8)');x.save();x.beginPath();x.rect(FG.cx-74,p.y+10,148,p.hem-p.y-16);x.clip();x.drawImage(c,q.x,q.y);x.restore()}
  const shoeH=W.shoes?(W.shoes.g.worn?shoeFit(W.shoes.g).h:W.shoes.g.r>1.85?Math.min(96,142/W.shoes.g.r):Math.min(168,238/W.shoes.g.r)):0,legY=W.shoes?1244-shoeH+Math.min(26,shoeH*.4):1244;
  // the model: only the parts the clothes leave visible
- if(!upper)clip([[46,150],[430,150],[430,374],[356,374],[372,650],[99,650],[120,374],[46,374]],model);
+ const mq=!own,held=[];
+ if(mq){const slv=cover||W.outer&&!upper?999:Math.max(0,...['top','inner','dress'].map(k=>W[k]?.p.cuff||0));if(slv)clip(MQ_TORSO,model);else clip([[0,-20],[440,-20],[440,520],[0,520]],model);
+  if(!cover){const y=slv<999?slv-34:0,a=slv?[[0,y],[131,y],...MQ_ARM.filter(q=>q[1]>y)]:MQ_ARM;clip(a,model);clip(mirror(a),model)}}
+ else if(!upper)clip([[46,150],[430,150],[430,374],[356,374],[372,650],[99,650],[120,374],[46,374]],model);
  else if(!cover&&upper.p.sleeveless)clip([[46,180],[430,180],[430,374],[352,374],[318,240],[158,240],[121,374],[46,374]],model);
- if(!W.bottom&&!W.dress)clip([[97,636],[374,636],[376,850],[95,850]],legs);
+ if(!W.bottom&&!W.dress)clip(mq?[[118,500],[358,500],[358,850],[118,850]]:[[97,636],[374,636],[376,850],[95,850]],model);
  if(!W.bottom||shorts)clip([[90,800],[372,800],[372,legY],[90,legY]],model);
  else if(!W.shoes)clip([[80,1130],[380,1130],[380,1244],[80,1244]],model);
- {const y0=upper||W.outer?(cover?cover.p.cuff-14:Math.max(330,...['outer','top','inner','dress'].filter(k=>W[k]&&!W[k].p.sleeveless).map(k=>W[k].p.cuff-10))):300;x.save();x.beginPath();x.rect(0,y0,FG.mw,500);x.clip();clip(ARM_L,hands);clip(ARM_R,hands);x.restore()}
+ // hands: out of the longest sleeve, in gloves when there are any
+ const glove=W.acc&&tryGlove(W.acc.it);
+ if(mq){for(const k of [0,1]){const at=cover?cover.p.hand?.[k]||[FG.cx+(k?1:-1)*(BODY.arm(cover.p.cuff)-19),cover.p.cuff]:[WRIST[k],WRIST[2]],h=tryHand(k,glove?W.acc.g:null);held[k]=[at,h];if(cover||glove)x.drawImage(h,at[0]-WRIST[k],at[1]-WRIST[2])}}
+ else{const y0=upper||W.outer?(cover?cover.p.cuff-14:Math.max(330,...['outer','top','inner','dress'].filter(k=>W[k]&&!W[k].p.sleeveless).map(k=>W[k].p.cuff-10))):300;x.save();x.beginPath();x.rect(0,y0,FG.mw,500);x.clip();clip(ARM_L,model);clip(ARM_R,model);x.restore()}
 
  // where the bare ankles are, so shoes worn with shorts sit under them
  const ankles=()=>{const y=Math.min(FG.mh-2,Math.round(legY+FG.up-6)),d=base.getContext('2d').getImageData(0,y,FG.mw,1).data,m=231,side=s=>{let a=null,b=null;for(let u=4;u<170;u++)if(d[(m+s*u)*4+3]>120){a??=u;b=u}else if(b!==null&&b-a>20)break;return a===null?66:(a+b)/2};return [m-side(-1),m+side(1)]};
@@ -167,13 +201,13 @@ async function tryCompose(on,o={}){const worn=tryWorn(on),W={};for(const [s,it] 
  const drawBottom=()=>{if(!W.bottom)return;const q=tryTrousers(W.bottom.g,shorts,!!W.shoes);put(q.c,q.x,q.y,7,3,.3);mark('bottom',150,850)};
  const drawUpper=s=>{const q=W[s];if(!q)return;const p=q.p,c=p.c;
   // sleeves and shoulders of a covered layer stay inside the layer above it
-  if(s!=='outer'&&(W.outer&&!vest||s==='inner'&&W.top&&W.top.p.long)){const m=mkCanvas(c.width,c.height),mx=m.getContext('2d'),k=p.w/2-116;mx.beginPath();mx.moveTo(p.w/2-58,0);mx.lineTo(p.w/2+58,0);mx.lineTo(p.w-k,216-p.y+50);mx.lineTo(p.w-k,p.h+2);mx.lineTo(k,p.h+2);mx.lineTo(k,216-p.y+50);mx.closePath();mx.clip();mx.drawImage(c,0,0);put(m,p.x,p.y,5,2,.25)}else put(c,p.x,p.y);
+  if(s!=='outer'&&(W.outer&&!vest||s==='inner'&&W.top&&W.top.p.long)){const m=mkCanvas(c.width,c.height),mx=m.getContext('2d'),k=p.w/2-(own?116:106),nw=own?58:46;mx.beginPath();mx.moveTo(p.w/2-nw,0);mx.lineTo(p.w/2+nw,0);mx.lineTo(p.w-k,216-p.y+50);mx.lineTo(p.w-k,p.h+2);mx.lineTo(k,p.h+2);mx.lineTo(k,216-p.y+50);mx.closePath();mx.clip();mx.drawImage(c,0,0);put(m,p.x,p.y,5,2,.25)}else put(c,p.x,p.y);
   mark(s,s==='inner'?170:300,s==='inner'?250:420)};
  // the neck sits inside the collar: a shirt opens in a V, a tee or knit in a U, a roll neck covers it
  // a generated picture has a real open neck, so there the head and neck simply go behind the clothes
  const neckBack=()=>clip([[120,-20],[356,-20],[356,150],[300,190],[290,300],[186,300],[176,190],[120,150]],model);
  const collarBack=q=>{const p=q?.p;if(!q?.g.worn)return;const w=p.c.width,d=p.c.getContext('2d').getImageData(0,0,w,Math.min(p.c.height,74)).data,rows=d.length/4/w,m=w>>1;for(let r=5;r<rows;r++){let a=m,b=m;while(a>m-84&&d[(r*w+a)*4+3]<200)a--;while(b<m+84&&d[(r*w+b)*4+3]<200)b++;if(b-a<4)break;if(a<=m-84||b>=m+84)continue;
-   const i=(r*w+Math.max(0,a-3))*4,k=.34+.2*Math.min(1,r/50),h=(b-a)/2,cx=(a+b)/2,cut=Math.max(0,1-(r-5)/16);x.fillStyle=`rgb(${d[i]*k|0},${d[i+1]*k|0},${d[i+2]*k|0})`;const X=p.x+a-1,Y=p.y+r;if(cut<=0)x.fillRect(X,Y,b-a+2,1.2);else{const u=h*(1-Math.sqrt(1-cut));x.fillRect(X,Y,u+1,1.2);x.fillRect(p.x+b+1-u-1,Y,u+1,1.2)}}};
+   const i=(r*w+Math.max(0,a-3))*4,k=.34+.2*Math.min(1,r/50),h=(b-a)/2,cx=(a+b)/2,cut=1-clampN((r-5)/18,0,1);x.fillStyle=`rgb(${d[i]*k|0},${d[i+1]*k|0},${d[i+2]*k|0})`;const X=p.x+a-1,Y=p.y+r;if(cut<=0)x.fillRect(X,Y,b-a+2,1.2);else{const u=h*Math.pow(1-cut,1.4);x.fillRect(X,Y,u+1,1.2);x.fillRect(p.x+b+1-u-1,Y,u+1,1.2)}}};
  const headOn=()=>{const q=W.top||W.inner||W.dress;if(q?.g.worn)return;const n=q?`${q.it.name||''} ${q.it.category}`:'',roll=/turtle|roll.?neck|mock|funnel|ياقة عالية|هاي ?كول/i.test(n),v=!roll&&(/polo|v.?neck|collar|zip|بولو/i.test(n)||q?.it.category==='shirts');
   x.save();x.beginPath();x.moveTo(0,-20);x.lineTo(FG.mw,-20);x.lineTo(FG.mw,150);x.lineTo(296,176);
   if(!q){x.lineTo(296,196);x.quadraticCurveTo(FG.cx,250,182,196);x.lineTo(182,176)}
@@ -183,14 +217,14 @@ async function tryCompose(on,o={}){const worn=tryWorn(on),W={};for(const [s,it] 
   x.lineTo(180,176);x.lineTo(0,150);x.closePath();x.clip();model();x.restore()};
 
  if(!W.bottom||!shorts)drawShoes();
- if(open)collarBack(W.outer);if(upper){collarBack(upper);neckBack();if(upper.g.worn)clip([[146,470],[330,470],[328,640],[148,640]],model)}
+ if(open)collarBack(W.outer);if(upper){collarBack(upper);neckBack();if(upper.g.worn&&own)clip([[146,470],[330,470],[328,640],[148,640]],model)}
  if(tucked)drawUpper('inner');
  drawBottom();if(shorts)drawShoes();
- if(W.belt&&(tucked||!upper)){const w=232,h=Math.min(38,Math.max(20,w/W.belt.g.r));put(trySolid(W.belt.g,w,h),FG.cx-w/2-3,598,3,1,.3);mark('belt',330,615)}
+ if(W.belt&&(tucked||!upper)){const w=own?232:208,h=Math.min(38,Math.max(20,w/W.belt.g.r));put(trySolid(W.belt.g,w,h),FG.cx-w/2-3,FT.top+8,3,1,.3);mark('belt',330,FT.top+24)}
  if(!tucked)drawUpper('inner');
  drawUpper('dress');
  // the knit goes over the tie: what its cloth covers is cut away, so the knot shows only inside the opening
- const drawTie=()=>{const q=tryTie(W.tie.g),m=mkCanvas(q.c.width,q.c.height),mx=m.getContext('2d');mx.drawImage(q.c,0,0);if(W.top){const p=W.top.p,z=q.c.width/q.w;mx.globalCompositeOperation='destination-out';mx.drawImage(p.c,(p.x-q.x)*z,(p.y-q.y)*z,p.c.width*z,p.c.height*z)}shade(4,2,.35);x.drawImage(m,q.x,q.y,q.w,q.h);flat();mark('tie',FG.cx,330)};
+ const drawTie=()=>{const q=tryTie(W.tie.g),m=mkCanvas(q.c.width,q.c.height),mx=m.getContext('2d');mx.drawImage(q.c,0,0);if(W.top){const p=W.top.p,z=q.c.width/q.w;mx.globalCompositeOperation='destination-out';mx.drawImage(p.c,(p.x-q.x)*z,(p.y-q.y)*q.c.height/q.h,p.c.width*z,p.c.height*q.c.height/q.h)}shade(4,2,.35);x.drawImage(m,q.x,q.y,q.w,q.h);flat();mark('tie',FG.cx,330)};
  drawUpper('top');headOn();
  // the shirt's collar comes out over the knit
  const drawCollar=()=>{if(W.inner.it.category!=='shirts')return;const p=W.inner.p,c=p.c;x.save();tryPoly(x,[[172,168],[304,168],[300,204],[276,232],[FG.cx+2,214],[FG.cx-2,214],[200,232],[176,204]]);x.clip();x.drawImage(c,p.x,p.y-3);x.restore();if(W.inner.g.worn)return;
@@ -200,13 +234,15 @@ async function tryCompose(on,o={}){const worn=tryWorn(on),W={};for(const [s,it] 
   // what is inside the collar (lining, label) belongs behind the neck: the layers underneath and the neck go in front of it
   x.save();tryPoly(x,open?[[176,-40],[300,-40],[300,140],[290,176],[284,204],[270,238],[206,238],[192,204],[186,176],[176,140]]:[[176,-40],[300,-40],[300,140],[286,176],[268,212],[FG.cx,258],[208,212],[190,176],[176,140]]);x.clip();
   if(!upper)model();else{if(upper.g.worn)model();for(const s of ['inner','dress','top'])if(W[s])drawUpper(s);headOn();if(W.inner&&W.top)drawCollar();if(W.tie)drawTie()}x.restore()}}
- // the figure in clothes is drawn slimmer below the neck, so the clothes sit in scale with the head (never on someone's own photo)
- if(!TRY.own){const c=mkCanvas(FG.W,FG.H),cx=c.getContext('2d'),mid=FG.ox+FG.cx,a=FG.oy+120,b=FG.oy+196;cx.imageSmoothingQuality='high';const row=(y,h,k)=>cx.drawImage(cv,0,y,FG.W,h,mid-mid*k,y,FG.W*k,h);row(0,a,1);for(let y=a;y<b;y++)row(y,1,mixN(1,SLIM,easeN((y-a+.5)/(b-a))));row(b,FG.H-b,SLIM);x.save();x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,FG.W,FG.H);if(o.bg){x.fillStyle=o.bg;x.fillRect(0,0,FG.W,FG.H)}x.drawImage(c,0,0);x.restore()}
  const small=(s,w,X,Y,maxH,edge='top')=>{if(!W[s])return;const g=W[s].g;let h=w/g.r;if(h>maxH){h=maxH;w=h*g.r}put(trySolid(g,w,h),X-w/2,edge==='bottom'?Y-h:edge==='mid'?Y-h/2:Y,5,2,.3);mark(s,X+w/2,edge==='bottom'?Y-h/2:Y+20)};
- if(W.scarf&&W.scarf.g.r>.75&&W.scarf.g.r<1.35){const c=trySolid(W.scarf.g,150,150);x.save();shade(5,2,.3);tryPoly(x,[[176,172],[FG.cx,192],[300,172],[292,206],[FG.cx+4,286],[FG.cx-4,286],[184,206]]);x.fill();flat();x.clip();x.drawImage(c,163,160);x.restore();mark('scarf',290,210)}else small('scarf',184,FG.cx,176,360);
- small('hat',W.hat&&W.hat.g.r>1.45?196:146,FG.cx+1,82,112,'bottom');small('glasses',98,FG.cx+1,94,42,'mid');
- small('watch',44,396,cover?cover.p.cuff+4:634,58,'mid');small('bag',176,414,704,250);
- small('jewelry',62,-46,300,90);small('acc',84,-46,440,120);small('other',84,-46,600,140);
+ if(W.scarf&&W.scarf.g.worn)small('scarf',132,FG.cx,150,170);else if(W.scarf&&W.scarf.g.r>.75&&W.scarf.g.r<1.35){const c=trySolid(W.scarf.g,150,150);x.save();shade(5,2,.3);tryPoly(x,[[176,172],[FG.cx,192],[300,172],[292,206],[FG.cx+4,286],[FG.cx-4,286],[184,206]]);x.fill();flat();x.clip();x.drawImage(c,163,160);x.restore();mark('scarf',290,210)}else small('scarf',184,FG.cx,176,360);
+ if(W.hat){const b=W.hat.g.r>1.45;own||!W.hat.g.worn?small('hat',b?196:146,FG.cx+1,82,112,'bottom'):small('hat',b?186:124,FG.cx+1,b?80:70,120,'bottom')}
+ small('glasses',own?98:108,FG.cx+1,own?94:80,46,'mid');
+ if(own)small('watch',44,396,cover?cover.p.cuff+4:634,58,'mid');else small('watch',37,held[1][0][0],held[1][0][1]+(cover?13:-6),50,'mid');
+ // the bag hangs from the mannequin's hand: its handle passes behind the fingers
+ if(mq&&W.bag){const[at,h]=held[1],b=trySlot(W.bag.it)&&W.bag.g.r;small('bag',b>1.5?230:b>1?190:164,at[0]+4,at[1]+82,270);x.save();x.beginPath();x.rect(at[0]-60,at[1]+48,130,90);x.clip();x.drawImage(h,at[0]-WRIST[1],at[1]-WRIST[2]);x.restore()}else small('bag',176,414,704,250);
+ // a ring goes on a finger, a necklace or bolo around the neck
+ const jn=W.jewelry?(W.jewelry.it.name||''):'';if(mq&&/\bring|خاتم/i.test(jn)&&!glove){const at=held[0][0];small('jewelry',15,at[0]-14,at[1]+76,15,'mid')}else if(mq&&/bolo|necklace|chain|pendant|سلسلة|بولو تاي/i.test(jn))small('jewelry',W.jewelry.g.worn?92:74,FG.cx,W.jewelry.g.worn?174:168,230);else small('jewelry',62,-46,300,90);if(!glove)small('acc',84,-46,440,120);small('other',84,-46,600,140);
  return {cv,spots,can:{open:!!W.outer,tuck:!!(W.bottom&&W.inner)},tucked,open}}
 
 /* ---------- the screen ---------- */
