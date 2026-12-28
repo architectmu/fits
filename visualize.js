@@ -13,7 +13,7 @@ const vzWorn=()=>VZ_ORDER.map(s=>[s,itemById(TRY.on[s])]).filter(x=>x[1]).slice(
 const vizSrc=b=>b?.viz&&b.viz.of===vzKey(outfitItems(b))?st.media[b.viz.m]?.src||'':'';
 
 /* ---- the choices ---- */
-function vzOpts(){const on=TRY.on,has=s=>!!itemById(on[s]),o=Object.assign({coat:TRY.coatOpen,open:TRY.open,tuck:!!TRY.tucked,knit:false,watch:'left',bag:'hand',who:'mq'},TRY.vizO);
+function vzOpts(){const on=TRY.on,has=s=>!!itemById(on[s]),o=Object.assign({coat:TRY.coatOpen,open:TRY.open,tuck:!!TRY.tucked,knit:!!TRY.knitted,watch:'left',bag:'hand',who:'mq'},TRY.vizO);
  const list=[];if(has('coat'))list.push(['coat']);if(has('outer'))list.push(['open',has('coat')&&!o.coat?'vzUnder':'']);
  if(has('bottom')&&has('inner'))list.push(['tuck']);if(has('bottom')&&has('top'))list.push(['knit']);
  if(has('watch'))list.push(['watch','',[['left','vzLeft'],['right','vzRight']]]);if(has('bag'))list.push(['bag','',[['hand','vzHand'],['shoulder','vzShoulder']]]);

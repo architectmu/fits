@@ -58,13 +58,13 @@ function openOutfit(b){const items=outfitItems(b);if(!items.length){openEditor(b
 /* ---- back to Try on with the same pieces ---- */
 // one piece per layer goes on the model; a second ring or watch stays with the outfit
 function tryMap(items){const on={},extra=[];for(const it of items){const s=trySlot(it);if(on[s])extra.push(it.id);else on[s]=it.id}return{on,extra}}
-function tryLoad(b){const{on,extra}=tryMap(outfitItems(b));Object.assign(TRY,{on,open:b.wear?.open??true,coatOpen:b.wear?.coat??b.wear?.open??true,full:!!b.wear?.full,tuck:b.wear?.tuck??null,slot:'',viz:null,vizO:b.wear?.viz||null,edit:{id:b.id,extra}});if(vizSrc(b))TRY.viz={key:vzKey(Object.values(on).map(itemById)),src:vizSrc(b),mid:b.viz.m}}
+function tryLoad(b){const{on,extra}=tryMap(outfitItems(b));Object.assign(TRY,{on,open:b.wear?.open??true,coatOpen:b.wear?.coat??b.wear?.open??true,full:!!b.wear?.full,tuck:b.wear?.tuck??null,knit:b.wear?.knit??null,slot:'',viz:null,vizO:b.wear?.viz||null,edit:{id:b.id,extra}});if(vizSrc(b))TRY.viz={key:vzKey(Object.values(on).map(itemById)),src:vizSrc(b),mid:b.viz.m}}
 async function tryEdit(b){closeModal();if(st.ed)await leaveEditor();TRY.load=b.id;await setView('tryon')}
 async function tryStore(cur,base){const w=tryWorn().map(x=>x[1]),extra=((cur||base)&&TRY.edit?.extra||[]).filter(id=>itemById(id)&&!w.some(i=>i.id===id)).map(itemById),items=[...w,...extra],now=Date.now(),[W,H]=SIZES.outfit;
  const b=cur||{id:uid(),type:'outfit',name:`${t('untitledOutfit')} ${st.boards.filter(x=>x.type==='outfit').length+1}`,W,H,bg:OS_PAPER,elements:[],thumb:'',created:now,updated:now};
  // pieces moved by hand keep their places while the outfit still has the same pieces
  const ids=l=>l.map(i=>i.id).sort().join(),keep=cur&&ids(outfitItems(cur))===ids(items);if(!keep)await osLay(b,items);
- b.wear={open:TRY.open,coat:TRY.coatOpen,full:TRY.full,tuck:TRY.tuck};await vzAttach(b,items);await saveBoard(b);if(!cur)st.boards.push(b);TRY.edit={id:b.id,extra:extra.map(i=>i.id),back:TRY.edit?.back};return b}
+ b.wear={open:TRY.open,coat:TRY.coatOpen,full:TRY.full,tuck:TRY.tuck,knit:TRY.knit};await vzAttach(b,items);await saveBoard(b);if(!cur)st.boards.push(b);TRY.edit={id:b.id,extra:extra.map(i=>i.id),back:TRY.edit?.back};return b}
 trySave=async function(){if(!tryWorn().length)return;const cur=TRY.edit&&st.boards.find(b=>b.id===TRY.edit.id);
  const go=async same=>{const btn=$('#tySave');if(btn)btn.disabled=true;try{const b=await tryStore(same?cur:null,cur);toast(t(same?'osSavedIn':'lkSavedAs',{n:b.name}));if(TRY.edit?.back)await setView(TRY.from==='tryon'?'outfits':TRY.from)}catch(e){console.error(e);toast(e.message)}finally{if(btn)btn.disabled=false}};
  if(!cur)return go(false);
