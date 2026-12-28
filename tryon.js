@@ -156,6 +156,8 @@ function tryTie(g,cloth){if(g.tie)return cloth?g.cloth:g.tie;const{d,w,bh,y0}=g,
    of it, and its light and dark are the folds: it is taken off the shirt and filled with the cloth of the tie being worn. */
 function tryTied(g){if(g.cut)return g.cut;const{d,w,h}=g,sh=new Uint8ClampedArray(d),m=new Float32Array(w*h),L=[];
  for(let i=0,p=0;i<d.length;i+=4,p++){if(d[i+3]<40)continue;const gr=d[i+1],o=Math.max(d[i],d[i+2]),a=clampN((gr-o-8)/Math.max(26,gr*.5),0,1);if(a>0){m[p]=a*d[i+3]/255;sh[i+1]=o;if(a>.95)L.push(gr)}}
+ // along the tie's edge the shirt takes the colour just beside it, so no green line is left
+ for(let y=0;y<h;y++)for(let x=2;x<w-2;x++){const p=y*w+x;if(!m[p])continue;let k=1;while(k<12&&m[p-k]&&m[p+k])k++;if(k>=12)continue;const g0=m[p-k]?1:-1,X=clampN(x+g0*(k+3),0,w-1),j=(y*w+X)*4;if(d[j+3]>200&&!m[y*w+X])for(let n=0;n<3;n++)sh[p*4+n]=d[j+n]}
  L.sort((a,b)=>a-b);const row=[];let y0=-1,y1=0;for(let y=0;y<h;y++){let a=-1,b=-1;for(let x=0;x<w;x++)if(m[y*w+x]>.5){if(a<0)a=x;b=x}row.push(b-a>2?[a,b]:null);if(b-a>2){if(y0<0)y0=y;y1=y}}
  const c=mkCanvas(w,h);c.getContext('2d').putImageData(new ImageData(sh,w,h),0,0);let W=1;for(let y=y0;y<=y1;y++)if(row[y])W=Math.max(W,row[y][1]-row[y][0]);
  // the knot ends where the tie is narrowest near the top
@@ -180,11 +182,37 @@ function tryHand(k,g){const key='hand'+k,memo=g?g.fit||(g.fit={}):TRY;if(memo[ke
  y.globalCompositeOperation='source-atop';y.drawImage(t,X,Y);y.globalCompositeOperation='multiply';for(let i=0;i<3;i++)y.drawImage(c,0,0);y.globalCompositeOperation='source-over';
  return memo[key]=f}
 
+/* Glasses sit level on the eye line, halfway down the head and as wide as it is there: a soft shadow falls on the face below them
+   and the arms go back round the sides of the head. */
+function tryGlasses(x,g){const X=FG.cx-.5,Y=72,w=103,h=w/g.r,z=4,c=mkCanvas(w*z,h*z),p=c.getContext('2d');p.imageSmoothingQuality='high';p.drawImage(g.im,g.sx,g.sy,g.sw,g.sh,0,0,c.width,c.height);
+ p.globalCompositeOperation='source-atop';const s=p.createLinearGradient(0,0,c.width,0);s.addColorStop(0,'rgba(0,0,0,.3)');s.addColorStop(.06,'rgba(0,0,0,0)');s.addColorStop(.94,'rgba(0,0,0,0)');s.addColorStop(1,'rgba(0,0,0,.3)');p.fillStyle=s;p.fillRect(0,0,c.width,c.height);
+ x.save();x.imageSmoothingQuality='high';x.shadowColor='rgba(0,0,0,.38)';x.shadowBlur=6;x.shadowOffsetY=4;x.drawImage(c,X-w/2,Y-h/2,w,h);x.restore()}
+
 // the hand that grips a bag, in the leather of the gloves being worn
 function tryGripGlove(q,gl){const g=q.g,memo=g.gl||(g.gl=new Map());if(memo.has(gl))return memo.get(gl);const m=[0,0,0];let n=0;for(let i=0;i<gl.d.length;i+=388)if(gl.d[i+3]>240){for(let k=0;k<3;k++)m[k]+=gl.d[i+k];n++}
  const c=mkCanvas(g.w,g.h),x=c.getContext('2d'),q0=g.w/g.im.naturalWidth,to=Math.min(g.h,Math.round((q.at[1]+325)*q0)),d=new Uint8ClampedArray(g.d);for(let i=0;i<to*g.w*4;i+=4){const hi=Math.max(d[i],d[i+1],d[i+2]),lo=Math.min(d[i],d[i+1],d[i+2]);if(d[i+3]&&hi-lo<30&&hi>95)for(let k=0;k<3;k++)d[i+k]=m[k]/(n||1)*Math.pow(d[i+k]/235,2.2)*1.05}
  x.putImageData(new ImageData(d,g.w,g.h),0,0);const f=mkCanvas(g.im.naturalWidth,g.im.naturalHeight);f.getContext('2d').drawImage(c,0,0,f.width,f.height);const o={...g,im:f};memo.set(gl,o);return o}
 
+/* A belt goes round the waist through the trousers' own loops: it follows the line of the waistband, turns away and darkens at the
+   sides, stays inside the trousers' outline, and strips of the trousers' cloth pass over it as the loops. */
+function tryBelt(g,q){const memo=g.belts||(g.belts=new Map());if(memo.has(q))return memo.get(q);const w=q.c.width,h=90,t=q.c.getContext('2d').getImageData(0,0,w,h),T=t.data,al=(X,Y)=>T[(Y*w+X)*4+3];
+ let a=0,b=w-1;while(a<w&&al(a,16)<150)a++;while(b>a&&al(b,16)<150)b--;const wide=b-a+1;if(wide<120)return null;
+ // the top line of the waistband, smoothed; the very ends are rounded off by the cut-out, so they take their neighbour's height
+ const raw=[];for(let X=a;X<=b;X++){let Y=0;while(Y<40&&al(X,Y)<150)Y++;raw.push(Y)}for(let i=0;i<10;i++){raw[i]=raw[10];raw[wide-1-i]=raw[wide-11]}const line=raw.map((_,i)=>{let n=0,v=0;for(let k=-18;k<=18;k++){const y=raw[clampN(i+k,0,wide-1)];v+=y;n++}return v/n});
+ // the belt photo levelled out on its own canvas, a little wider than the waist because it goes on round the back
+ const m=wide/2,B=1.16,W2=wide*B,S=W2/g.sw,bh=Math.ceil(g.sh*S),z=3,bc=mkCanvas(W2*z,bh*z),bx=bc.getContext('2d');bx.imageSmoothingQuality='high';bx.drawImage(g.im,g.sx,g.sy,g.sw,g.sh,0,0,bc.width,bc.height);
+ const o=mkCanvas(w,h+60),x=o.getContext('2d');x.translate(0,40);x.imageSmoothingQuality='high';const mid=line[m|0],turn=u=>Math.sign(u)*(Math.abs(u)<.6?Math.abs(u):.6+(B-.6)*(1-Math.sqrt(Math.max(0,1-Math.pow((Math.abs(u)-.6)/.4,2)))*1)*.75+(Math.abs(u)-.6)*.25);
+ for(let i=0;i<wide;i++){const u0=turn((i-m)/m),u1=turn((i+1-m)/m),X0=(u0/B+1)/2*bc.width,X1=(u1/B+1)/2*bc.width,flat=easeN((Math.abs(i-m)/m-.3)/.3),y=mixN(mid,line[i],flat)+13-bh/2;x.drawImage(bc,clampN(X0,0,bc.width-1),0,Math.max(1,Math.min(X1,bc.width)-X0),bc.height,a+i,y+(i<2||i>wide-3?1.5:0),1,bh-(i<2||i>wide-3?3:0))}
+ // the last columns squeeze a lot of the photo together: keep them inside the strap
+ for(const i of [0,1,2,wide-3,wide-2,wide-1]){const X=a+i,r=a+(i<3?5:wide-6),e=o.getContext('2d').getImageData(r,0,1,h+60).data;let t0=0,t1=h+59;while(t0<t1&&e[t0*4+3]<128)t0++;while(t1>t0&&e[t1*4+3]<128)t1--;x.clearRect(X,-40,1,t0+1);x.clearRect(X,t1-40,1,h+60-t1)}
+ x.globalCompositeOperation='source-atop';const sh=x.createLinearGradient(a,0,b,0);sh.addColorStop(0,'rgba(0,0,0,.6)');sh.addColorStop(.12,'rgba(0,0,0,.12)');sh.addColorStop(.25,'rgba(0,0,0,0)');sh.addColorStop(.75,'rgba(0,0,0,0)');sh.addColorStop(.88,'rgba(0,0,0,.12)');sh.addColorStop(1,'rgba(0,0,0,.6)');x.fillStyle=sh;x.fillRect(0,-40,w,h+60);x.globalCompositeOperation='source-over';
+ // loops where the trousers have them (a pair of dark edges), else at the usual place
+ // the buckle is where the belt is taller than its strap; no loop sits on it
+ const tall=X=>{let n=0;for(let Y=g.y0;Y<g.y0+g.bh;Y++)if(g.d[(Y*g.w+X)*4+3]>128)n++;return n},ref=Math.min(tall(g.x0+Math.round(g.bw*.06)),tall(g.x0+Math.round(g.bw*.94)));let bk=0;for(let X=g.x0;X<g.x0+g.bw;X++)if(tall(X)>ref*1.08)bk=Math.max(bk,Math.abs(X-g.x0-g.bw/2)/(g.bw/2)*B);if(bk>.7)bk=.3;
+ const L=(X,Y)=>{const i=(Y*w+X)*4;return T[i]+T[i+1]+T[i+2]},loops=[];for(const sd of [-1,1])for(const[lo,hi,def] of [[Math.max(.36,bk+.07),Math.max(.68,bk+.16),Math.max(.5,bk+.12)]]){let best=def,bs=0;for(let k=lo*m;k<hi*m;k++){const X=Math.round(a+m+sd*k);let v=0;for(let Y=0;Y<13;Y++){const yy=Math.round(line[clampN(X-a,0,wide-1)])+5+Y;v+=Math.max(0,L(X-9,yy)+L(X,yy)-2*L(X-5,yy))+Math.max(0,L(X,yy)+L(X+9,yy)-2*L(X+4,yy))}v/=13*3;if(v>bs){bs=v;best=k/m}}loops.push(Math.round(a+m+sd*(bs>14?best:def)*m))}
+ const out=mkCanvas(w,h+60),y=out.getContext('2d');y.shadowColor='rgba(0,0,0,.5)';y.shadowBlur=3;y.shadowOffsetY=1.5;y.drawImage(o,0,0);y.translate(0,40);y.shadowColor='transparent';
+ for(const X of loops){const Y=Math.round(line[clampN(X-a,0,wide-1)])+1,H=27,lp=mkCanvas(8,H),p=lp.getContext('2d');p.drawImage(q.c,X-4,Y+1,8,H-1,0,0,8,H);const gr=p.createLinearGradient(0,0,8,0);gr.addColorStop(0,'rgba(0,0,0,.42)');gr.addColorStop(.25,'rgba(255,255,255,.07)');gr.addColorStop(.7,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,.45)');p.globalCompositeOperation='source-atop';p.fillStyle=gr;p.fillRect(0,0,8,H);p.fillStyle='rgba(0,0,0,.35)';p.fillRect(0,H-2,8,2);y.shadowColor='rgba(0,0,0,.55)';y.shadowBlur=3;y.shadowOffsetX=0;y.shadowOffsetY=1;y.drawImage(lp,X-4,Y);y.shadowColor='transparent'}
+ memo.set(q,out);return out}
 // where a piece ends in the middle: sleeves can hang lower than the hem
 function midHem(p){if(p.mh)return p.mh;const h=p.c.height,d=p.c.getContext('2d').getImageData((p.c.width>>1)-3,0,1,h).data;let y=h-1;while(y>0&&d[y*4+3]<128)y--;return p.mh=p.y+y}
 // first and last column of a fitted piece, row by row
@@ -273,7 +301,7 @@ async function tryCompose(on,o={}){const base=await tryBase(),own=!!TRY.own,coat
  if(open)collarBack(W.outer);if(W.mid&&midOpen)clip([[FG.cx-60,150],[FG.cx+60,150],[FG.cx+60,300],[FG.cx-60,300]],()=>collarBack(W.mid));if(upper){if(mq&&W.outer&&!vest)clip([[FG.cx-41,174],[FG.cx+41,174],[FG.cx+41,300],[FG.cx-41,300]],()=>collarBack(upper));else collarBack(upper);neckBack();if(upper.g.worn&&own)clip([[146,470],[330,470],[328,640],[148,640]],model)}
  if(tucked)drawUpper('inner');
  drawBottom();if(shorts)drawShoes();
- if(W.belt&&(tucked||!upper)){const q=W.bottom&&mq&&tryTrousers(W.bottom.g,shorts,!!W.shoes);let w=own?232:208,X=FG.cx-3;if(q){const cw=q.c.width,d=q.c.getContext('2d').getImageData(0,18,cw,1).data;let a=0,b=cw-1;while(a<cw&&d[a*4+3]<150)a++;while(b>a&&d[b*4+3]<150)b--;if(b-a>120){w=b-a+1;X=q.x+(a+b)/2}}const h=Math.min(38,Math.max(20,w/W.belt.g.r));put(trySolid(W.belt.g,w,h),X-w/2,(q?q.y-lift(q):FT.top)+(q?5:8),3,1,.3);mark('belt',330,FT.top+24)}
+ if(W.belt&&(tucked||!upper)){const q=W.bottom&&mq&&tryTrousers(W.bottom.g,shorts,!!W.shoes),bt=q&&tryBelt(W.belt.g,q);if(bt)x.drawImage(bt,q.x,q.y-40);else{const w=own?232:208,h=Math.min(38,Math.max(20,w/W.belt.g.r));put(trySolid(W.belt.g,w,h),FG.cx-w/2-3,FT.top+8,3,1,.3)}mark('belt',330,FT.top+24)}
  if(!tucked)drawUpper('inner');
  drawUpper('dress');
  // the knit goes over the tie: what its cloth covers is cut away, so the knot shows only inside the opening
@@ -293,7 +321,7 @@ async function tryCompose(on,o={}){const base=await tryBase(),own=!!TRY.own,coat
  const small=(s,w,X,Y,maxH,edge='top')=>{if(!W[s])return;const g=W[s].g;let h=w/g.r;if(h>maxH){h=maxH;w=h*g.r}put(trySolid(g,w,h),X-w/2,edge==='bottom'?Y-h:edge==='mid'?Y-h/2:Y,5,2,.3);mark(s,X+w/2,edge==='bottom'?Y-h/2:Y+20)};
  if(W.scarf&&W.scarf.g.worn)small('scarf',132,FG.cx,150,170);else if(W.scarf&&W.scarf.g.r>.75&&W.scarf.g.r<1.35){const c=trySolid(W.scarf.g,150,150);x.save();shade(5,2,.3);tryPoly(x,[[176,172],[FG.cx,192],[300,172],[292,206],[FG.cx+4,286],[FG.cx-4,286],[184,206]]);x.fill();flat();x.clip();x.drawImage(c,163,160);x.restore();mark('scarf',290,210)}else small('scarf',184,FG.cx,176,360);
  if(W.hat){const b=W.hat.g.r>1.45;own||!W.hat.g.worn?small('hat',b?196:146,FG.cx+1,82,112,'bottom'):small('hat',b?186:124,FG.cx+1,b?80:70,120,'bottom')}
- if(!own&&W.glasses&&wpOf(W.glasses.it,'a'))small('glasses',97,FG.cx+1,102,60,'mid');else small('glasses',own?98:108,FG.cx+1,own?94:80,46,'mid');
+ if(!own&&W.glasses&&wpOf(W.glasses.it,'a'))tryGlasses(x,W.glasses.g),mark('glasses',FG.cx+50,72);else small('glasses',own?98:108,FG.cx+1,own?94:80,46,'mid');
  if(H.includes(aWatch)&&aWatch||aWatch&&H[1])mark('watch',FG.cx+190,held[1][0][1]);else if(own)small('watch',44,396,cover?cover.p.cuff+4:634,58,'mid');else small('watch',37,held[1][0][0],held[1][0][1]+(cover?13:-6),50,'mid');
  // the bag hangs from the mannequin's hand: its handle passes behind the fingers
  if(aBag){const k=aBag.at[3]?1:0,at=held[k][0];x.save();x.beginPath();x.rect(-FG.ox,at[1]+(cover?9:12),FG.W,900);x.clip();shade(9,4,.3);handOn(k,at);flat();x.restore();mark('bag',at[0],at[1]+230)}
