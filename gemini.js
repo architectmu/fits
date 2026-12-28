@@ -30,19 +30,20 @@ async function photoForGemini(src){const im=await loadImg(src),s=Math.min(1,1024
   w=Math.round((im.naturalWidth||im.width)*s),h=Math.round((im.naturalHeight||im.height)*s),c=mkCanvas(w,h),x=c.getContext('2d');
  x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);return c.toDataURL('image/jpeg',.92)}
 class GemError extends Error{constructor(msg,code){super(msg);this.code=code}}
+function gemFail(r,j){const m=j.error?.message||r.statusText,st=j.error?.status||'';
+  if(/API key not valid|API_KEY_INVALID/i.test(m)||r.status===401)return new GemError(t('gkBadKey'),'key');
+  // the free tier gives image models a quota of 0, so this really means "billing is off"
+  if((r.status===429||st==='RESOURCE_EXHAUSTED')&&/limit: 0\b|free_tier/i.test(m))return new GemError(t('gkBilling'),'billing');
+  if(r.status===429||st==='RESOURCE_EXHAUSTED')return new GemError(t('gkQuota'),'quota');
+  if(r.status===403||/billing/i.test(m))return new GemError(t('gkBilling'),'billing');
+  return new GemError(m,'api')}
 async function gemini(parts,ratio){const key=gemKey.get();
  let r;try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEM_MODEL}:generateContent`,{method:'POST',
   headers:{'Content-Type':'application/json','x-goog-api-key':key},
   body:JSON.stringify({contents:[{parts}],generationConfig:{responseModalities:['IMAGE'],...(ratio?{imageConfig:{aspectRatio:ratio}}:{})}})})}
  catch(e){throw new GemError(t('gkNet'),'net')}
  const j=await r.json().catch(()=>({}));
- if(!r.ok){const m=j.error?.message||r.statusText,st=j.error?.status||'';
-  if(/API key not valid|API_KEY_INVALID/i.test(m)||r.status===401)throw new GemError(t('gkBadKey'),'key');
-  // the free tier gives image models a quota of 0, so this really means "billing is off"
-  if((r.status===429||st==='RESOURCE_EXHAUSTED')&&/limit: 0\b|free_tier/i.test(m))throw new GemError(t('gkBilling'),'billing');
-  if(r.status===429||st==='RESOURCE_EXHAUSTED')throw new GemError(t('gkQuota'),'quota');
-  if(r.status===403||/billing/i.test(m))throw new GemError(t('gkBilling'),'billing');
-  throw new GemError(m,'api')}
+ if(!r.ok)throw gemFail(r,j);
  const parts2=j.candidates?.[0]?.content?.parts||[],img=parts2.find(p=>p.inlineData||p.inline_data);
  if(!img)throw new GemError(t('gkNoImg',{why:j.candidates?.[0]?.finishReason||j.promptFeedback?.blockReason||'?'}),'empty');
  const d=img.inlineData||img.inline_data;return `data:${d.mimeType||d.mime_type||'image/png'};base64,${d.data}`}

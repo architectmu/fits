@@ -466,7 +466,7 @@ const materialOptions=()=>[...new Set([...MATERIALS.en,...st.items.flatMap(i=>(i
 
 /* ---------- image processing ---------- */
 const imgCache=new Map();
-function loadImg(src){if(!imgCache.has(src))imgCache.set(src,new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src}));return imgCache.get(src)}
+function loadImg(src){if(!imgCache.has(src))imgCache.set(src,new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>{imgCache.delete(src);rej(new Error('image did not load: '+src.slice(0,80)))};i.src=src}));return imgCache.get(src)}
 function blobToImg(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const i=new Image();i.onload=()=>{URL.revokeObjectURL(u);res(i)};i.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('bad image'))};i.src=u})}
 const isHeic=f=>/\.(heic|heif)$/i.test(f.name||'')||/hei[cf]/i.test(f.type||'');
 const isImg=f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(f.name||'');
@@ -1162,6 +1162,7 @@ async function boot(){
 <script src="look.js"></script>
 <script src="tryon.js"></script>
 <script src="outfit-sheet.js"></script>
+<script src="visualize.js"></script>
 <script src="cloud-config.js"></script>
 <script src="cloud.js"></script>
 <script>boot()</script>

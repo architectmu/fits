@@ -98,7 +98,7 @@ Object.assign(S.ar,{home:'الرئيسية',me:'حسابي',tryon:'جرّب ال
 
 document.head.insertAdjacentHTML('beforeend',`<style>
 :root{--bg:#fff;--up:#fff;--float:transparent;--pop:drop-shadow(0 0 1px rgba(0,0,0,.28)) drop-shadow(0 5px 9px rgba(0,0,0,.1));--surface:#f4f4f6;--panel:#f5f5f7;--card:#e9e9ec;--tile:#ececee;--line:#dedee3;--ink:#1d1d1f;--ink2:#3a3a3c;--muted:#6a6a70;--danger:#d70015;--heart:#ff2d2d;--off:#bdbdc3;--glass:rgba(255,255,255,.62);--shine:rgba(255,255,255,.85);
- --shadow:0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.08);--studio:linear-gradient(180deg,#c9c9ca 0,#dcdcdd 48%,#d2d2d3 70%,#c2c2c4 100%);--font:-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Arabic','Inter','IBM Plex Sans Arabic','Segoe UI',system-ui,sans-serif}
+ --shadow:0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.08);--studio:linear-gradient(180deg,#d9d8d6 0,#e9e8e6 50%,#dedddb 76%,#d0cfcc 100%);--font:-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Arabic','Inter','IBM Plex Sans Arabic','Segoe UI',system-ui,sans-serif}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c0c0d;--up:#48484a;--float:#1f1f21;--pop:none;--surface:#1c1c1e;--panel:#0c0c0d;--card:#2c2c2e;--tile:#2a2a2c;--line:#38383a;--ink:#f5f5f7;--ink2:#d6d6da;--muted:#a1a1a8;--danger:#ff6961;--off:#6b6b70;--glass:rgba(44,44,46,.66);--shine:rgba(255,255,255,.14);--studio:linear-gradient(180deg,#333336,#48484b 50%,#2c2c2f)}}
 :root[data-theme="dark"]{--bg:#0c0c0d;--up:#48484a;--float:#1f1f21;--pop:none;--surface:#1c1c1e;--panel:#0c0c0d;--card:#2c2c2e;--tile:#2a2a2c;--line:#38383a;--ink:#f5f5f7;--ink2:#d6d6da;--muted:#a1a1a8;--danger:#ff6961;--off:#6b6b70;--glass:rgba(44,44,46,.66);--shine:rgba(255,255,255,.14);--studio:linear-gradient(180deg,#333336,#48484b 50%,#2c2c2f)}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
@@ -167,15 +167,13 @@ button{-webkit-tap-highlight-color:transparent}
 #tyRows{min-width:0}.ty-row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-inline:calc(50% - 32px)}.ty-row button{flex:none;width:64px;height:72px;border:2px solid transparent;border-radius:16px;background:none;padding:4px}.ty-row img{width:100%;height:100%;object-fit:contain;opacity:.55;transition:opacity .3s}.ty-row .on{border-color:var(--shine);background:var(--glass)}.ty-row .on img{opacity:1}.ty-row p{margin:auto}
 .ty-save{border:0;border-radius:999px;min-height:44px;padding:0 22px;background:#2c2c2e;color:#fff;font-size:15px;font-weight:600;flex:none}.ty-save:disabled{opacity:.4}[data-theme=dark] .ty-save{background:#f5f5f7;color:#1d1d1f}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .ty-save{background:#f5f5f7;color:#1d1d1f}}
 @media(max-width:1200px){.ty{position:fixed;inset:0;z-index:5;padding-top:env(safe-area-inset-top)}.ty-head{top:calc(10px + env(safe-area-inset-top))}.ty-tg{top:calc(66px + env(safe-area-inset-top))}.ty-dock{padding-bottom:calc(10px + env(safe-area-inset-bottom))}}
-/* on a phone, Save waits under the menu so it never covers a hat */
-@media(max-width:760px){.ty-save{position:absolute;top:54px;inset-inline-end:0}.ty-tg{top:calc(118px + env(safe-area-inset-top))}}
 @media(prefers-reduced-motion:reduce){.ty-fig,.ty-side button,.ty-cv{transition:none;animation:none}}
 @media(max-width:700px){.bcard .bthumb img{box-sizing:border-box;padding-top:46px;object-fit:contain}}
 /* floating glass tab bar */
 #lkBack{display:none}
 @media (max-width:1200px){
  .top{display:none}body{font-size:15px}main#view{min-width:0}
- body::before{content:'';flex:none;height:env(safe-area-inset-top)}body.in-try{background:#c9c9ca}
+ body::before{content:'';flex:none;height:env(safe-area-inset-top)}body.in-try{background:#d9d8d6}
  #mTabs{display:flex!important;position:fixed;bottom:calc(14px + env(safe-area-inset-bottom)/2);left:50%;transform:translateX(-50%);width:min(370px,calc(100vw - 40px));height:68px;padding:0 10px;justify-content:space-around;align-items:center;z-index:60;border:1px solid var(--shine);border-radius:999px;background:var(--glass);backdrop-filter:saturate(180%) blur(22px);-webkit-backdrop-filter:saturate(180%) blur(22px);box-shadow:0 10px 34px rgba(0,0,0,.16)}
  #mTabs button{flex:1;border:0;background:none;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;color:var(--muted);font-size:11.5px;font-weight:500;transition:transform .25s}#mTabs button.on{color:var(--ink);font-weight:600}#mTabs button.on span::after{display:none}#mTabs button.on .i{stroke-width:2;fill:currentColor;fill-opacity:.92}#mTabs button.on .i path+path{stroke:var(--bg)}
  body.in-editor #mTabs,body.in-try #mTabs,body.in-editor #lkBack{display:none!important}
