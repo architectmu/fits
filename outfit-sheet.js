@@ -4,6 +4,7 @@
    "Edit" opens the same pieces in Try on; Save there asks whether to keep the same outfit or make a new one. */
 
 const OS_PAPER='#f7f5f1',OS_INK='#1f1d1a';
+Object.assign(ICON,{osGet:'<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',osPen:'<path d="M12 4.5H7A2.5 2.5 0 0 0 4.5 7v10A2.5 2.5 0 0 0 7 19.5h10a2.5 2.5 0 0 0 2.5-2.5v-5"/><path d="M18.4 3.6a1.9 1.9 0 0 1 2.7 2.7L13 14.4l-3.6.9.9-3.6z"/>'});
 const OS_ORDER=['coat','outer','top','inner','dress','bottom','shoes','tie','belt','hat','scarf','bag','watch','glasses','jewelry','acc','other'];
 // how much of its cell a piece fills: [width, height]
 const OS_FILL={coat:[.94,1],outer:[.9,.8],top:[.88,.74],inner:[.88,.76],dress:[.94,1],bottom:[.94,1],shoes:[.66,.36],tie:[.5,.84],belt:[.56,.48],hat:[.54,.4],scarf:[.6,.72],bag:[.72,.6],watch:[.42,.46],glasses:[.5,.3],jewelry:[.4,.4],acc:[.52,.5],other:[.6,.6]};
@@ -45,34 +46,73 @@ function openOutfit(b){const items=outfitItems(b);if(!items.length){openEditor(b
  const meta=[t('piecesN',{n:items.length}),b.occasion&&t('occ_'+b.occasion),b.style&&t('st_'+b.style)].filter(Boolean).join(' · ');
  const card=st.view==='outfits'&&$$('.bcard').find(c=>c.dataset.id===b.id);
  const md=modal(`<div class="os"><div class="os-h"><input class="os-n" id="osName" aria-label="${t('lkName')}" value="${esc(b.name)}"><p>${esc(meta)}</p></div>
-  <div class="os-bar"><div class="seg os-seg" id="osSeg"><button data-k="page" class="on">${t('osPieces')}</button><button data-k="worn">${t('osWorn')}</button></div>${card?`<div class="os-ic">${[['fav','favorites','heart'],['arch',b.archived?'unarchive':'archive',b.archived?'upload':'down'],['dup','duplicate','copy'],['del','delete','trash']].map(([a,l,i])=>`<button data-do="${a}" class="${a==='fav'&&b.fav?'on':''}" aria-label="${t(l)}" title="${t(l)}">${ic(i,18)}</button>`).join('')}</div>`:''}</div><div id="osBody">${page()}</div></div>
+  <div class="os-bar"><div class="seg os-seg" id="osSeg"><button data-k="page" class="on">${t('osPieces')}</button><button data-k="worn">${t('osWorn')}</button></div><div class="os-ic">${[card&&['fav','favorites','heart'],['pic','osPic','osGet'],['edit','osEditSame','osPen'],card&&b.archived&&['arch','unarchive','upload'],card&&['del','delete','trash']].filter(Boolean).map(([a,l,i])=>`<button data-do="${a}" class="${a==='fav'&&b.fav?'on':''}" aria-label="${t(l)}" title="${t(l)}">${ic(i,18)}</button>`).join('')}</div></div><div id="osBody">${page()}</div></div>
   <div class="md-f os-act"><button class="btn ghost" id="osMore">${t('osMore')}</button><span class="sp"></span><button class="btn ghost" data-close>${t('close')}</button><button class="btn" id="osEdit">${t('edit')}</button></div>`,{wide:true});
  $('#osName',md).onchange=async e=>{b.name=e.target.value.trim()||b.name;e.target.value=b.name;await DB.put('boards',b);if(st.view==='outfits')$$('.bcard').find(c=>c.dataset.id===b.id)?.querySelector('.bmeta b')?.replaceChildren(b.name)};
+ // the page as a picture for a story. A phone opens its share sheet only straight from the tap, so there the picture is made ahead
+ let pic=null;const share=isPhone()&&!!navigator.canShare;
+ const make=()=>{if(!pic){const p=pic=osStory(b,items,$('#osSeg [data-k=worn].on',md)?'worn':'page');p.catch(()=>{if(pic===p)pic=null})}return pic};
+ const ahead=()=>{pic=null;if(share)setTimeout(()=>{if(md.isConnected)make().catch(()=>{})},400)};
+ $('#osName',md).addEventListener('change',()=>setTimeout(ahead));$('#osSeg',md).addEventListener('click',()=>setTimeout(ahead));ahead();
+ const savePic=async btn=>{btn.disabled=true;
+  try{const file=await make();
+   if(share&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]})}catch(e){if(e.name==='NotAllowedError')toast(t('osAgain'));else if(e.name!=='AbortError')throw e}}
+   else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000);toast(t('osPicOk'))}}
+  catch(e){console.error(e);toast(e.message)}finally{btn.disabled=false}};
  // the card's own actions, kept here so the cards stay clean on a phone
- if($('.os-ic',md))$('.os-ic',md).onclick=e=>{const x=e.target.closest('[data-do]'),a=x?.dataset.do;if(!a)return;const c=$$('.bcard').find(c=>c.dataset.id===b.id);if(a==='fav')x.classList.toggle('on',!b.fav);else closeModal();$(`[data-act=${a}]`,c)?.click()};
+ $('.os-ic',md).onclick=e=>{const x=e.target.closest('[data-do]'),a=x?.dataset.do;if(!a)return;if(a==='pic')return savePic(x);if(a==='edit')return tryEdit(b,true);const c=$$('.bcard').find(c=>c.dataset.id===b.id);if(a==='fav')x.classList.toggle('on',!b.fav);else closeModal();$(`[data-act=${a}]`,c)?.click()};
  $('#osEdit',md).onclick=()=>tryEdit(b);$('#osMore',md).onclick=()=>{closeModal();openEditor(b.id)};
  $('#osBody',md).onclick=e=>{const c=e.target.closest('.os-c');if(!c)return;const o=c.classList.toggle('open');c.setAttribute('aria-expanded',o)};
  $('#osSeg',md).onclick=async e=>{const k=e.target.closest('[data-k]')?.dataset.k;if(!k)return;$$('#osSeg button',md).forEach(x=>x.classList.toggle('on',x.dataset.k===k));const box=$('#osBody',md);if(k==='page'){box.innerHTML=page();return}
   try{await tryProfile();const{cv}=await tryCompose(tryMap(items).on,b.wear||{});if(!md.isConnected||!$('#osSeg [data-k=worn].on',md))return;cv.className='os-cv';cv.setAttribute('role','img');cv.setAttribute('aria-label',b.name);box.replaceChildren(cv)}catch(err){console.error(err);toast(err.message)}}}
 
+/* ---- the page as a 1080×1920 picture, clear of the strips a story covers at the top and the bottom ---- */
+async function osStory(b,items,view){
+ const W=1080,H=1920,M=54,T=300,B=1660,ar=lang==='ar',list=osSort(items),c=mkCanvas(W,H),x=c.getContext('2d'),SANS=getComputedStyle(document.body).fontFamily,SER="'Playfair Display',Georgia,serif";
+ await Promise.all([`700 24px ${SANS}`,`500 20px ${SANS}`,`600 50px ${SANS}`,`italic 400 24px ${SER}`].map(f=>document.fonts.load(f).catch(()=>{})));
+ x.fillStyle=OS_PAPER;x.fillRect(0,0,W,H);
+ const lines=(s,w,max)=>{const out=[];let l='';for(const d of String(s).split(' ').filter(Boolean)){const n=l?l+' '+d:d;if(l&&x.measureText(n).width>w){out.push(l);l=d}else l=n}
+  if(l)out.push(l);const cut=out.length>max;out.length=Math.min(out.length,max);
+  return out.map((o,i)=>{let q=o,dots=cut&&i===max-1;while(q.length>1&&x.measureText(q+(dots?'…':'')).width>w){q=q.slice(0,-1).trim();dots=true}return q+(dots?'…':'')})};
+ const near=ar?'right':'left',far=ar?'left':'right',text=(s,a,y,al)=>{x.direction=/[\u0600-\u06ff]/.test(s)?'rtl':'ltr';x.textAlign=al;x.fillText(s,a,y)};
+ // stands on the bottom line of its box
+ const fit=(im,a,y,w,h)=>{const iw=im.naturalWidth||im.width,ih=im.naturalHeight||im.height,k=Math.min(w/iw,h/ih);x.drawImage(im,a+(w-iw*k)/2,y+h-ih*k,iw*k,ih*k)};
+ x.fillStyle=OS_INK;x.font=`600 50px ${SANS}`;text(lines(b.name,W-2*M,1)[0]||'',ar?W-M:M,T-44,near);
+ const viz=view!=='worn'&&vizSrc(b);
+ if(view==='worn'){await tryProfile();const{cv}=await tryCompose(tryMap(items).on,b.wear||{});fit(cv,M,T,W-2*M,B-T)}
+ else if(viz){const h=1090,n=Math.min(list.length,8),cw=(W-2*M)/n;fit(await loadImg(viz),M,T,W-2*M,h);
+  for(let k=0;k<n;k++)fit(await loadImg(list[k].img),M+cw*(ar?n-1-k:k)+cw*.08,T+h+40,cw*.84,B-T-h-40)}
+ else{const n=list.length,m=Math.ceil(n/3),rows=n<10?OS_ROWS[n]:Array.from({length:m},(_,i)=>Math.floor(n/m)+(i<n%m?1:0)),ch=(B-T)/rows.length,TX=ch<330?88:132;let k=0;
+  x.strokeStyle='rgba(31,29,26,.5)';x.lineWidth=2;const line=(a,p,q,d)=>{x.beginPath();x.moveTo(a,p);x.lineTo(q,d);x.stroke()};
+  for(let r=0;r<rows.length;r++){const cw=(W-2*M)/rows[r],y=T+ch*r;if(r)line(M,y,W-M,y);
+   for(let j=0;j<rows[r];j++){const it=list[k++],q=ar?rows[r]-1-j:j,a=M+cw*q,pad=20,iw=cw-2*pad,ih=ch-TX-46,[fw,fh]=OS_FILL[trySlot(it)]||OS_FILL.other;if(q)line(a,y,a,y+ch);
+    fit(await loadImg(it.img),a+pad+iw*(1-fw)/2,y+22+ih*(1-fh),iw*fw,ih*fh);
+    const nx=ar?a+cw-pad:a+pad,fx=ar?a+pad:a+cw-pad;let ty=y+ch-TX+10;
+    x.fillStyle=OS_INK;x.font=`italic 400 24px ${SER}`;text(String(k).padStart(2,'0')+'.',nx,ty,near);
+    if(it.brand){x.font=`500 20px ${SANS}`;x.fillStyle='#6b665d';text(lines(it.brand,iw-54,1)[0],fx,ty,far);x.fillStyle=OS_INK}
+    x.font=`700 24px ${SANS}`;for(const l of lines((it.name||catName(it.category)).toUpperCase(),iw,TX>100?2:1))text(l,nx,ty+=33,near)}}}
+ const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.94));
+ return new File([blob],([...b.name||''].filter(q=>!'\\/:*?"<>|'.includes(q)).join('').trim()||'outfit')+'.jpg',{type:'image/jpeg'})}
+
 /* ---- back to Try on with the same pieces ---- */
 // one piece per layer goes on the model; a second ring or watch stays with the outfit
 function tryMap(items){const on={},extra=[];for(const it of items){const s=trySlot(it);if(on[s])extra.push(it.id);else on[s]=it.id}return{on,extra}}
-function tryLoad(b){const{on,extra}=tryMap(outfitItems(b));Object.assign(TRY,{on,open:b.wear?.open??true,coatOpen:b.wear?.coat??b.wear?.open??true,full:!!b.wear?.full,tuck:b.wear?.tuck??null,knit:b.wear?.knit??null,slot:'',viz:null,vizO:b.wear?.viz||null,edit:{id:b.id,extra}});if(vizSrc(b))TRY.viz={key:vzKey(Object.values(on).map(itemById)),src:vizSrc(b),mid:b.viz.m}}
-async function tryEdit(b){closeModal();if(st.ed)await leaveEditor();TRY.load=b.id;await setView('tryon')}
+function tryLoad(b){const{on,extra}=tryMap(outfitItems(b));Object.assign(TRY,{on,open:b.wear?.open??true,coatOpen:b.wear?.coat??b.wear?.open??true,full:!!b.wear?.full,tuck:b.wear?.tuck??null,knit:b.wear?.knit??null,shut:!!b.wear?.shut,slot:'',viz:null,vizO:b.wear?.viz||null,edit:{id:b.id,extra}});if(vizSrc(b))TRY.viz={key:vzKey(Object.values(on).map(itemById)),src:vizSrc(b),mid:b.viz.m}}
+// same: Save goes straight back into this outfit, without asking
+async function tryEdit(b,same){closeModal();if(st.ed)await leaveEditor();TRY.same=same?b.id:null;TRY.load=b.id;await setView('tryon')}
 async function tryStore(cur,base){const w=tryWorn().map(x=>x[1]),extra=((cur||base)&&TRY.edit?.extra||[]).filter(id=>itemById(id)&&!w.some(i=>i.id===id)).map(itemById),items=[...w,...extra],now=Date.now(),[W,H]=SIZES.outfit;
  const b=cur||{id:uid(),type:'outfit',name:`${t('untitledOutfit')} ${st.boards.filter(x=>x.type==='outfit').length+1}`,W,H,bg:OS_PAPER,elements:[],thumb:'',created:now,updated:now};
  // pieces moved by hand keep their places while the outfit still has the same pieces
  const ids=l=>l.map(i=>i.id).sort().join(),keep=cur&&ids(outfitItems(cur))===ids(items);if(!keep)await osLay(b,items);
- b.wear={open:TRY.open,coat:TRY.coatOpen,full:TRY.full,tuck:TRY.tuck,knit:TRY.knit};await vzAttach(b,items);await saveBoard(b);if(!cur)st.boards.push(b);TRY.edit={id:b.id,extra:extra.map(i=>i.id),back:TRY.edit?.back};return b}
+ b.wear={open:TRY.open,coat:TRY.coatOpen,full:TRY.full,tuck:TRY.tuck,knit:TRY.knit,shut:TRY.shut};await vzAttach(b,items);await saveBoard(b);if(!cur)st.boards.push(b);TRY.edit={id:b.id,extra:extra.map(i=>i.id),back:TRY.edit?.back};return b}
 trySave=async function(){if(!tryWorn().length)return;const cur=TRY.edit&&st.boards.find(b=>b.id===TRY.edit.id);
  const go=async same=>{const btn=$('#tySave');if(btn)btn.disabled=true;try{const b=await tryStore(same?cur:null,cur);toast(t(same?'osSavedIn':'lkSavedAs',{n:b.name}));if(TRY.edit?.back)await setView(TRY.from==='tryon'?'outfits':TRY.from)}catch(e){console.error(e);toast(e.message)}finally{if(btn)btn.disabled=false}};
- if(!cur)return go(false);
+ if(!cur)return go(false);if(TRY.same===cur.id)return go(true);
  const md=modal(`<h2>${t('osSaveQ')}</h2><div class="os-save"><button class="btn" data-s="same"><b>${t('save')}</b><small>${t('osSame',{n:esc(cur.name)})}</small></button><button class="btn ghost" data-s="new"><b>${t('osNew')}</b><small>${t('osNewSub')}</small></button></div><div class="md-f"><button class="btn ghost" data-close>${t('cancel')}</button></div>`);
  md.onclick=e=>{const s=e.target.closest('[data-s]')?.dataset.s;if(!s)return;closeModal();go(s==='same')}};
 
-Object.assign(S.en,{lkName:'Outfit name',osPieces:'Pieces',osWorn:'On the model',osMore:'Details & arrange',osMade:'Made of {m}.',osFor:'For {s}.',osAllYear:'For every season.',osSaveQ:'Save changes',osSame:'Update “{n}”',osNew:'Save as new outfit',osNewSub:'The original stays as it is',osSavedIn:'“{n}” updated'});
-Object.assign(S.ar,{lkName:'اسم الأوتفيت',osPieces:'القطع',osWorn:'على الموديل',osMore:'التفاصيل والترتيب',osMade:'الخامة: {m}.',osFor:'مناسب لـ{s}.',osAllYear:'مناسب لكل المواسم.',osSaveQ:'حفظ التعديلات',osSame:'هيتعدل على «{n}»',osNew:'حفظ كأوتفيت جديد',osNewSub:'والأوتفيت الأصلي يفضل زي ما هو',osSavedIn:'«{n}» اتعدّل'});
+Object.assign(S.en,{osPic:'Save as a picture',osEditSame:'Edit this outfit',osPicOk:'Picture saved to Downloads',osAgain:'The picture is ready. Tap once more',lkName:'Outfit name',osPieces:'Pieces',osWorn:'On the model',osMore:'Details & arrange',osMade:'Made of {m}.',osFor:'For {s}.',osAllYear:'For every season.',osSaveQ:'Save changes',osSame:'Update “{n}”',osNew:'Save as new outfit',osNewSub:'The original stays as it is',osSavedIn:'“{n}” updated'});
+Object.assign(S.ar,{osPic:'حفظ كصورة',osEditSame:'تعديل الأوتفيت ده',osPicOk:'الصورة اتحفظت في التنزيلات',osAgain:'الصورة جاهزة. دوس مرة كمان',lkName:'اسم الأوتفيت',osPieces:'القطع',osWorn:'على الموديل',osMore:'التفاصيل والترتيب',osMade:'الخامة: {m}.',osFor:'مناسب لـ{s}.',osAllYear:'مناسب لكل المواسم.',osSaveQ:'حفظ التعديلات',osSame:'هيتعدل على «{n}»',osNew:'حفظ كأوتفيت جديد',osNewSub:'والأوتفيت الأصلي يفضل زي ما هو',osSavedIn:'«{n}» اتعدّل'});
 
 document.head.insertAdjacentHTML('beforeend',`<style>
 .outfit .bthumb{background:${OS_PAPER}}.outfit .bthumb img{object-fit:contain}

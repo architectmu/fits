@@ -24,7 +24,7 @@ function vzOpts(){const on=TRY.on,has=s=>!!itemById(on[s]),o=Object.assign({coat
 /* ---- the request ---- */
 const vzEn=it=>{const col=(it.colors||[]).map(c=>COLORS.find(x=>x[0]===c)?.[2]).filter(Boolean),cat=CATS.find(c=>c[0]===it.category)?.[1]||'';return [cat,it.name&&`"${it.name}"`,col.length&&`colours: ${col.join(', ')}`,it.materials?.length&&`material: ${it.materials.join(', ')}`].filter(Boolean).join('; ')};
 function vzLine(s,e){const has=k=>!!itemById(TRY.on[k]),mir=h=>h==='left'?'right':'left';
- return {inner:'worn directly on the body, the first layer'+(has('bottom')?e.tuck?'. TUCKED IN: the whole hem is inside the trousers and the waistband is visible':'. NOT tucked: the hem hangs outside, over the trousers':''),
+ return {inner:'worn directly on the body, the first layer'+(has('bottom')?e.tuck?'. TUCKED IN: the whole hem is inside the trousers and the waistband is visible':'. NOT tucked: the hem hangs outside, over the trousers':'')+(!has('tie')&&wpOf(itemById(TRY.on.inner),'n')?TRY.shut?'. The collar is buttoned all the way to the top':'. The top button is undone and the collar sits slightly open':''),
   dress:'worn as the full-length piece',bottom:'worn on the legs at the natural waist, hem falling naturally on the shoes',
   belt:'threaded through the belt loops and buckled at the waist',tie:'properly knotted at the closed shirt collar, hanging straight down the front, under every knit, jacket and coat',
   top:(has('inner')?'worn over the shirt, only the shirt collar and cuffs show':'worn on the upper body')+(has('bottom')?e.knit?'. The front hem is TUCKED INTO the trousers so the waistband and belt are visible':'. The hem falls outside, over the waistband':''),
