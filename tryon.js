@@ -89,7 +89,7 @@ function tryWornMq(g,it,slot){const memo=g.fit||(g.fit={});if(memo.m)return memo
  const cuffR=Math.max(ol.L.cuff,ol.R.cuff),E={inner:2,top:6,dress:3,outer:12}[slot]||4;let S=((less?112:164)+E)/Math.max(1,chest);
  // short sleeves stand away from the arms, so there the body of the piece gives the size
  if(!less&&208+(cuffR-sh)*S<480)S=clampN((108+E)/Math.max(1,ol.wide(Math.round(bh*.72))),S,S*1.3);// a coat reaches as far down as the real one does: it.len is its length in cm, on a figure of 189 cm
- if(it.len&&outer)S=clampN((753+(it.len-122.5)*6.54)/(bh-sh),S*.88,S*1.14);
+ if(it.len&&outer)S=clampN((753+(it.len-122.5)*6.54)/(bh-sh),S*.86,S*1.22);
  const y=Math.max(208-sh*S,outer?134:150),sleeve=less?0:y+cuffR*S>480?1:2,H=bh*S,W=(g.bw+2)*S,q=g.sw/g.bw;
  const c=mkCanvas(FITW,Math.ceil(H)+1),x=c.getContext('2d');x.imageSmoothingQuality='high';if(g.tied)x.drawImage(tryTied(g).im,g.x0,g.y0,g.bw,g.bh,FITW/2-(g.mid-g.x0)*S,0,g.bw*S,H);else x.drawImage(g.im,g.sx,g.sy,g.sw,g.sh,FITW/2-(g.mid-g.x0)*S,0,g.bw*S,H);
  // the middle of each sleeve's end: the hand goes there
@@ -213,6 +213,22 @@ function tryBelt(g,q){const memo=g.belts||(g.belts=new Map());if(memo.has(q))ret
  const out=mkCanvas(w,h+60),y=out.getContext('2d');y.shadowColor='rgba(0,0,0,.5)';y.shadowBlur=3;y.shadowOffsetY=1.5;y.drawImage(o,0,0);y.translate(0,40);y.shadowColor='transparent';
  for(const X of loops){const Y=Math.round(line[clampN(X-a,0,wide-1)])+1,H=27,lp=mkCanvas(8,H),p=lp.getContext('2d');p.drawImage(q.c,X-4,Y+1,8,H-1,0,0,8,H);const gr=p.createLinearGradient(0,0,8,0);gr.addColorStop(0,'rgba(0,0,0,.42)');gr.addColorStop(.25,'rgba(255,255,255,.07)');gr.addColorStop(.7,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,.45)');p.globalCompositeOperation='source-atop';p.fillStyle=gr;p.fillRect(0,0,8,H);p.fillStyle='rgba(0,0,0,.35)';p.fillRect(0,H-2,8,2);y.shadowColor='rgba(0,0,0,.55)';y.shadowBlur=3;y.shadowOffsetX=0;y.shadowOffsetY=1;y.drawImage(lp,X-4,Y);y.shadowColor='transparent'}
  memo.set(q,out);return out}
+/* Under a long coat the trousers stay inside it: nothing of them shows beside the coat, and the legs come together below it as far as
+   the coat's hem asks for, so they leave the coat from the inside. Returns the trousers and how far each leg moved. */
+function tryUnderCoat(q,p){const w=p.c.width,h=p.c.height,m=w>>1,D=p.c.getContext('2d').getImageData(0,0,w,h).data,on=(s,u,r)=>D[(r*w+m+s*u)*4+3]>150,W=q.c.width,H=q.c.height,M=W>>1,T=q.c.getContext('2d').getImageData(0,0,W,H).data,has=(s,u,r)=>T[(r*W+M+s*u)*4+3]>120;
+ const y0=Math.max(q.y,430),c=mkCanvas(W,H),x=c.getContext('2d'),move=[0,0],cut=[];
+ [-1,1].forEach((s,i)=>{const E=[],lo=Math.min(h-1,Math.round(p.cuff?p.cuff-p.y+16:h*.7)),b=h-Math.round(h*.06);// above the rounded corners of the hem
+  // the coat's own side, followed upwards from the hem: a sleeve that touches it does not count
+  let e=0;for(let r=b;r>=0;r--){if(r>=lo){let u=m-2;while(u>0&&!on(s,u,r))u--;if(r<b-30&&e)u=clampN(u,e-3,e+3);e=u}else{let u=Math.round(e);if(on(s,u,r)){let k=0;while(k<2&&on(s,u+1,r)){u++;k++}if(k===2)u=Math.round(e)}else{let k=0;while(k<14&&u>0&&!on(s,u,r)){u--;k++}}e=u}E[r]=e}
+  for(let r=b;r<h;r++)E[r]=E[b];
+  const out=r=>{let u=M-1;while(u>0&&!has(s,u,r))u--;return u},inn=r=>{let u=0;while(u<M&&!has(s,u,r))u++;return u};
+  const hr=clampN(Math.round(p.hem-q.y),0,H-1);let cr=H-6;while(cr>0&&inn(cr)>2)cr--;
+  let gap=99;for(let r=hr;r<H-8;r+=6)gap=Math.min(gap,inn(r));let need=0;for(let r=Math.max(0,hr-14);r<Math.min(H-4,hr+40);r+=6)need=Math.max(need,out(r)-(E[b]-5));
+  const d=clampN(Math.min(need,gap-3),0,26),rest=clampN(need-d,0,16),wide=Math.max(40,out(hr)-inn(hr)),k0=1-rest/wide;move[i]=d+rest*.5;
+  for(let r=0;r<H;r++){const t=easeN(clampN((r-cr)/Math.max(40,hr-cr),0,1)),dx=d*t,k=1-(1-k0)*t,a=t?inn(r):0,Y=Math.round(q.y+r-p.y),lim=Y<b?(Y>=0?E[Y]-3:M):E[b]-3+(Y-b)*.28;if(lim<=0)continue;x.save();x.beginPath();if(s<0)x.rect(M-lim,r,lim,1);else x.rect(M,r,lim,1);x.clip();x.translate(M,0);x.scale(s,1);
+   // each leg keeps its inner side; the row is read from the middle outwards
+   const src=s<0?0:M,X=a-dx-a*k;x.translate(X,0);x.scale(k,1);if(s<0){x.scale(-1,1);x.drawImage(q.c,0,r,M,1,-M,r,M,1)}else x.drawImage(q.c,M,r,W-M,1,0,r,W-M,1);x.restore()}});
+ return{c,move}}
 // where a piece ends in the middle: sleeves can hang lower than the hem
 function midHem(p){if(p.mh)return p.mh;const h=p.c.height,d=p.c.getContext('2d').getImageData((p.c.width>>1)-3,0,1,h).data;let y=h-1;while(y>0&&d[y*4+3]<128)y--;return p.mh=p.y+y}
 // first and last column of a fitted piece, row by row
@@ -247,7 +263,7 @@ async function tryCompose(on,o={}){const base=await tryBase(),own=!!TRY.own,coat
  const gs=x.createRadialGradient(0,0,0,0,0,1);gs.addColorStop(0,'rgba(0,0,0,.34)');gs.addColorStop(1,'rgba(0,0,0,0)');x.save();x.translate(231,1222);x.scale(190,22);x.fillStyle=gs;x.beginPath();x.arc(0,0,1,0,7);x.fill();x.restore();
  for(const l of [open&&W.outer,midOpen&&W.mid])if(l){const p=l.p,shut=!own&&wpOf(l.it,'c')||'',q=tryUpper(shut?await tryShape(l.it,shut):l.g,l.it,'outer'),c=mkCanvas(q.c.width,q.c.height),m=q.c.width>>1,k=Math.max(0,Math.round(500-q.y)),wd=shut?l===W.outer?96:80:74;c.getContext('2d').drawImage(q.c,0,0);
   // a coat spread over a jacket shows its back between the legs
-  if(!shut&&l===W.outer&&W.mid&&q.c.height>k+8)c.getContext('2d').drawImage(q.c,m+50,k,40,q.c.height-k-8,m-54,k,108,q.c.height-k-8);tryTint(c,shut?'rgba(14,12,12,.7)':'rgba(12,12,14,.8)');x.save();x.beginPath();x.rect(FG.cx-wd,p.y+10,wd*2,Math.min(p.hem,q.hem)-p.y-18);x.clip();x.drawImage(c,q.x,q.y);x.restore()}
+  if(!shut&&l===W.outer&&W.mid&&q.c.height>k+8)c.getContext('2d').drawImage(q.c,m+50,k,40,q.c.height-k-8,m-54,k,108,q.c.height-k-8);tryTint(c,shut?'rgba(14,12,12,.7)':'rgba(12,12,14,.8)');const lb=Math.min(p.hem,q.hem)-8;x.save();tryPoly(x,[[FG.cx-40,p.y+10],[FG.cx+40,p.y+10],[FG.cx+wd,p.y+130],[FG.cx+wd,lb],[FG.cx-wd,lb],[FG.cx-wd,p.y+130]]);x.clip();x.drawImage(c,q.x,q.y);x.restore()}
  const shoeH=W.shoes?(W.shoes.g.worn?shoeFit(W.shoes.g).h:W.shoes.g.r>1.85?Math.min(96,142/W.shoes.g.r):Math.min(168,238/W.shoes.g.r)):0,legY=W.shoes?1244-shoeH+Math.min(26,shoeH*.4):1244;
  // the model: only the parts the clothes leave visible
  const mq=!own,held=[];
@@ -269,11 +285,14 @@ async function tryCompose(on,o={}){const base=await tryBase(),own=!!TRY.own,coat
 
  // where the bare ankles are, so shoes worn with shorts sit under them
  const ankles=()=>{const y=Math.min(FG.mh-2,Math.round(legY+FG.up-6)),d=base.getContext('2d').getImageData(0,y,FG.mw,1).data,m=231,side=s=>{let a=null,b=null;for(let u=4;u<170;u++)if(d[(m+s*u)*4+3]>120){a??=u;b=u}else if(b!==null&&b-a>20)break;return a===null?66:(a+b)/2};return [m-side(-1),m+side(1)]};
- const drawShoes=()=>{if(!W.shoes)return;const g=W.shoes.g;x.save();if(W.bottom&&!shorts){x.beginPath();x.rect(-FG.ox,g.worn?1186:1158,FG.W,200);x.clip()}if(g.worn){const f=shoeFit(g),at=W.bottom&&!shorts?tryHem(tryTrousers(W.bottom.g,shorts,true)):ankles();for(const k of [0,1]){const c=mkCanvas(Math.max(1,Math.round(f.w)),Math.max(1,Math.round(f.h)));c.getContext('2d').drawImage(g.im,g.sx+k*(g.sw-f.sw),g.sy,f.sw,g.sh,0,0,c.width,c.height);put(c,at[k]-f.w/2,1246-f.h,8,4,.35)}}else if(g.r>1.85){const w=142,h=Math.min(96,w/g.r),c=trySolid(g,w,h);for(const k of [-1,1]){x.save();x.translate(231+k*72,1238-h);x.scale(k*(o.flipShoe?-1:1),1);shade(8,4,.35);x.drawImage(c,-w/2,0);flat();x.restore()}}
+ const under=W.bottom&&!shorts&&mq&&W.outer?.g.worn&&W.outer.p.long&&W.outer.p.hem>820?tryUnderCoat(tryTrousers(W.bottom.g,shorts,!!W.shoes),W.outer.p):null;
+ const drawShoes=()=>{if(!W.shoes)return;const g=W.shoes.g;x.save();if(W.bottom&&!shorts){x.beginPath();x.rect(-FG.ox,g.worn?Math.round(tryTrousers(W.bottom.g,shorts,true).hem)-4:1158,FG.W,200);x.clip()}if(g.worn){const f=shoeFit(g),at=W.bottom&&!shorts?tryHem(tryTrousers(W.bottom.g,shorts,true)).map((v,k)=>v+(under?under.move[k]*(k?-1:1):0)):ankles();for(const k of [0,1]){const c=mkCanvas(Math.max(1,Math.round(f.w)),Math.max(1,Math.round(f.h)));c.getContext('2d').drawImage(g.im,g.sx+k*(g.sw-f.sw),g.sy,f.sw,g.sh,0,0,c.width,c.height);// below a hem the instep slopes away to both sides
+    if(W.bottom&&!shorts){const Y=tryTrousers(W.bottom.g,shorts,true).hem-1246+f.h-5,y=c.getContext('2d'),w=c.width;y.globalCompositeOperation='destination-in';y.beginPath();y.moveTo(0,c.height);y.lineTo(0,Y+26);y.quadraticCurveTo(w*.06,Y+3,w*.34,Y);y.lineTo(w*.66,Y);y.quadraticCurveTo(w*.94,Y+3,w,Y+26);y.lineTo(w,c.height);y.fill()}
+    put(c,at[k]-f.w/2,1246-f.h,8,4,.35)}}else if(g.r>1.85){const w=142,h=Math.min(96,w/g.r),c=trySolid(g,w,h);for(const k of [-1,1]){x.save();x.translate(231+k*72,1238-h);x.scale(k*(o.flipShoe?-1:1),1);shade(8,4,.35);x.drawImage(c,-w/2,0);flat();x.restore()}}
   else{let w=238,h=w/g.r;if(h>168){h=168;w=Math.max(168,h*g.r)}put(trySolid(g,w,h),231-w/2,1244-h,8,4,.35)}x.restore();mark('shoes',340,1190)};
  // a short knit still meets the waistband
- const lift=q=>upper&&!tucked&&!shorts&&mq?clampN(q.y+14-Math.max(...['top','inner','dress'].map(k=>W[k]?midHem(W[k].p):0)),0,44):0;
- const drawBottom=()=>{if(!W.bottom)return;const q=tryTrousers(W.bottom.g,shorts,!!W.shoes);const up=lift(q),k=1+up/(q.hem-q.y),w=q.c.width*k;if(up){shade(7,3,.3);x.drawImage(q.c,FG.cx-(FG.cx-q.x)*k,q.y-up,w,q.c.height*k);flat()}else put(q.c,q.x,q.y,7,3,.3);mark('bottom',150,850)};
+ const lift=q=>upper&&!under&&!tucked&&!shorts&&mq?clampN(q.y+14-Math.max(...['top','inner','dress'].map(k=>W[k]?midHem(W[k].p):0)),0,44):0;
+ const drawBottom=()=>{if(!W.bottom)return;const q=tryTrousers(W.bottom.g,shorts,!!W.shoes);const up=lift(q),k=1+up/(q.hem-q.y),w=q.c.width*k;if(up){shade(7,3,.3);x.drawImage(q.c,FG.cx-(FG.cx-q.x)*k,q.y-up,w,q.c.height*k);flat()}else put(under?under.c:q.c,q.x,q.y,7,3,.3);mark('bottom',150,850)};
  const drawUpper=s=>{const q=W[s];if(!q)return;const p=q.p,c=p.c;
   // sleeves and shoulders of a covered layer stay inside the layer above it
   if(s!=='outer'&&(W.outer&&!vest||s==='inner'&&W.top&&W.top.p.long)){const m=mkCanvas(c.width,c.height),mx=m.getContext('2d'),k=p.w/2-(own?116:106),nw=own?58:46;mx.beginPath();mx.moveTo(p.w/2-nw,0);mx.lineTo(p.w/2+nw,0);mx.lineTo(p.w-k,216-p.y+50);mx.lineTo(p.w-k,p.h+2);mx.lineTo(k,p.h+2);mx.lineTo(k,216-p.y+50);mx.closePath();mx.clip();mx.drawImage(c,0,0);
