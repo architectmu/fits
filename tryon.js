@@ -233,6 +233,22 @@ function tryUnderCoat(q,p){const w=p.c.width,h=p.c.height,m=w>>1,D=p.c.getContex
    const src=s<0?0:M,X=a-dx-a*k;x.translate(X,0);x.scale(k,1);if(s<0){x.scale(-1,1);x.drawImage(q.c,0,r,M,1,-M,r,M,1)}else x.drawImage(q.c,M,r,W-M,1,0,r,W-M,1);x.restore()}});
  return{c,move}}
 // where a piece ends in the middle: sleeves can hang lower than the hem
+/* A boxy tee under a vest comes down onto the shoulders, so it does not stand up above the vest. */
+function tryLowIn(p,base){if(p.low)return p.low;const top=(c,X)=>{const d=c.getContext('2d').getImageData(X,0,1,Math.min(c.height,300)).data;let r=0;while(r*4<d.length&&d[r*4+3]<128)r++;return r},m=p.c.width>>1;let v=0,n=0;
+ for(let u=66;u<=100;u+=2)for(const s of [-1,1]){v+=top(base,FG.cx+s*u)-FG.up-5-top(p.c,m+s*u)-p.y;n++}const d=Math.round(clampN(v/n,0,30));return p.low=d<3?p:{...p,y:p.y+d,hem:p.hem+d,cuff:p.cuff&&p.cuff+d,un:null,bh:0,low:null}}
+/* A sleeveless knit lies on the shoulders of what is under it: its shoulder seams are drawn up onto that slope, from the armhole to the side of the neck,
+   and the collar underneath stays inside its opening. `under` is that layer's canvas, `uy` where it starts, `um` its middle. */
+function tryVestOn(p,under,uy,um,key,body){const k='vs'+key,memo=p.un||(p.un={});if(memo[k])return memo[k];const R=130,P=60,w=p.c.width,m=w>>1,
+  tops=(c,mid)=>{const h=Math.min(c.height,300),W=c.width,d=c.getContext('2d').getImageData(0,0,W,h).data;return u=>{const X=mid+u;if(X<0||X>=W)return null;let r=0;while(r<h&&d[(r*W+X)*4+3]<128)r++;return r<h?r:null}},
+  A=tops(under,um),N=body&&tops(body,FG.cx),B=tops(p.c,m),sh=[];let y0=1e4;for(let u=-112;u<=112;u++){const t=B(u);if(t!==null)y0=Math.min(y0,t)}
+ for(const s of [-1,1]){// the slope of the shoulder, measured beside the collar and carried on up to the neck
+  let n=0,a=0,b=0,c=0,e=0;for(let u=78;u<=112;u++){const t=A(s*u);if(t===null)continue;const y=Math.max(t+uy,N?(N(s*u)??0)-FG.up-7:0);n++;a+=u;b+=y;c+=u*u;e+=u*y}
+  if(n<12)return memo[k]=p;const sl=clampN((n*e-a*b)/(n*c-a*a),.12,.55),i0=b/n-sl*a/n;let nk=0,ny=1e4;for(let u=20;u<80;u++){const t=B(s*u);if(t!==null&&t<ny-1){ny=t;nk=u}}
+  const need=[];let last=0;for(let u=nk;u<=140;u++){const t=B(s*u);if(t!==null&&t-y0<52)last=clampN((t+p.y-(i0+sl*u-2+9*clampN((74-u)/26,0,1)))/(1-(t-y0)/R),0,P-6);need[u]=last}
+  for(let u=0;u<nk;u++)need[u]=need[nk];for(let u=0;u<=m;u++){let v=0,q=0;for(let j=-4;j<=4;j++){v+=need[clampN(u+j,0,140)];q++}sh[m+s*u]=v/q}}
+ const o=mkCanvas(w,p.c.height+P),x=o.getContext('2d');x.imageSmoothingQuality='high';const top=Math.max(0,y0-3),low=y0+R;x.drawImage(p.c,0,low,w,p.c.height-low,0,low+P,w,p.c.height-low);
+ for(let X=0;X<w;X++){const v=sh[X]||0;x.drawImage(p.c,X,top,1,low-top,X,top+P-v,1,low-top+v)}
+ return memo[k]={...p,c:o,y:p.y-P,h:p.h+P,un:null}}
 function bodyHem(p){if(p.bh)return p.bh;const w=p.c.width,h=p.c.height,m=w>>1,d=p.c.getContext('2d').getImageData(0,0,w,h).data;let y=0;for(const u of [-76,-66,-50,0,50,66,76]){let r=h-1;while(r>0&&d[(r*w+m+u)*4+3]<128)r--;y=Math.max(y,r)}return p.bh=p.y+y}
 /* A sweater worn inside the trousers: below the waistband its body is gone, only the sleeves go on. */
 function tryKnitIn(p,waist){const k='ki'+waist,memo=p.un||(p.un={});if(memo[k])return memo[k];const w=p.c.width,h=p.c.height,m=w>>1,c=mkCanvas(w,h),x=c.getContext('2d');x.drawImage(p.c,0,0);const d=x.getImageData(0,0,w,h).data;
@@ -254,6 +270,7 @@ async function tryCompose(on,o={}){const base=await tryBase(),own=!!TRY.own,coat
  const put=(c,X,Y,b=7,y=3,a=.3)=>{shade(b,y,a);x.drawImage(c,X,Y);flat()},mark=(s,X,Y)=>{spots[s]=[X,Y]};
  const clip=(p,fn)=>{x.save();tryPoly(x,p);x.clip();fn();x.restore()},model=()=>x.drawImage(base,0,-FG.up);
  for(const s of ['coat','outer','top','inner','dress'])if(W[s])Object.assign(W[s],{p:tryUpper(W[s].g,W[s].it,s==='coat'?'outer':s,s==='coat'?coatOpen:s==='outer'&&o.open!==false)});
+ if(!own&&W.top?.g.worn&&W.top.p.sleeveless){let q=W.inner?.g.worn&&W.inner.p;if(q&&!q.long)q=W.inner.p=tryLowIn(q,base);W.top.p=q?tryVestOn(W.top.p,q.c,q.y,q.c.width>>1,W.inner.it.id,base):tryVestOn(W.top.p,base,-FG.up,FG.cx,'')}
  // from here on `outer` is the outermost piece and `mid` the jacket or blazer under a coat
  const can={coat:!!W.coat,open:!!W.outer,tuck:!!(W.bottom&&W.inner),knit:!!(W.bottom&&W.top)},midOpen=o.open!==false;if(W.coat){W.mid=W.outer;W.outer=W.coat;delete W.coat;
   if(W.mid&&coatOpen&&W.outer.g.worn){if(!wpOf(W.outer.it,'o'))W.outer.p=trySpread(W.outer.p,26);if(midOpen&&W.mid.g.worn)W.mid.p=trySpread(W.mid.p,wpOf(W.mid.it,'o')?-24:-8)}}
