@@ -88,6 +88,7 @@ main#view{flex:1;min-height:0;display:flex}
 .card:hover .card-img.has-alt img:first-child{opacity:0}
 .card-img .pc{position:absolute;bottom:8px;inset-inline-start:8px;background:var(--bg);color:var(--ink2);font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .im-img{position:relative}
+.im-ar{position:absolute;top:50%;width:44px;height:44px;margin-top:-22px;border:0;border-radius:50%;background:var(--surface,#fff);color:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.12);z-index:2}.im-ar[hidden]{display:none}.im-ar[data-n='-1']{left:10px}.im-ar[data-n='1']{right:10px}
 .im-img.drop{outline:2px dashed var(--ink);outline-offset:-8px}
 .im-badge{position:absolute;top:12px;inset-inline-end:12px;background:var(--bg);font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px}
 .im-badge:empty{display:none}
@@ -358,7 +359,7 @@ backupNote:'كل بياناتك محفوظة على الجهاز ده بس (مش
 dropHere:'سيب الصور هنا عشان تضيفها لدولابك',uncategorized:'أخرى',addCat:'+ قسم جديد',catPrompt:'اسم القسم الجديد',close:'إغلاق',
 whoIs:'مين هيستخدم الدولاب؟',addProfile:'إضافة يوزر',editProfile:'تعديل اليوزر',edit:'تعديل',choosePhoto:'اختار صورة',removePhoto:'شيل الصورة',profileNamePh:'مثلًا: يوسف',
 deleteProfile:'حذف اليوزر',confirmDelProfile:'تحذف يوزر "{n}"؟ دولابه وأوتفيتاته ومخططه هيتمسحوا كلهم ومش هينفع ترجعهم.',switchProfile:'تبديل اليوزر',me:'أنا',back:'رجوع',profile:'يوزر',
-size:'الحجم',general:'عام',parentCat:'مكانه',mainCat:'قسم رئيسي',photos:'الصور',addPhoto:'إضافة صورة',makeCover:'خليها الغلاف',delPhoto:'حذف الصورة',cover:'الغلاف',maxPhotos:'أقصى حاجة {n} صور للقطعة',photosHint:'ضيف الوش والظهر وأي زوايا تانية — لحد {n} صور. اسحب صور هنا كمان.',swapPhoto:'تبديل الصورة',
+size:'الحجم',general:'عام',parentCat:'مكانه',mainCat:'قسم رئيسي',photos:'الصور',addPhoto:'إضافة صورة',makeCover:'خليها الغلاف',delPhoto:'حذف الصورة',cover:'الغلاف',maxPhotos:'أقصى حاجة {n} صور للقطعة',prevPhoto:'الصورة اللي قبلها',nextPhoto:'الصورة اللي بعدها',photosHint:'ضيف الوش والظهر وأي زوايا تانية — لحد {n} صور. اسحب صور هنا كمان.',swapPhoto:'تبديل الصورة',
 aiCut:'قص الخلفية (AI)',simpleCut:'قص بسيط',aiNote:'كل قطعة بتتقص من خلفيتها تلقائيًا بالذكاء الاصطناعي.',aiDownloading:'تحميل موديل القص لأول مرة بس… {p}%',aiFail:'موديل الـAI مش متاح دلوقتي (محتاج نت أول مرة) — اتقصت بالطريقة البسيطة',
 recutAll:'قص خلفية كل القطع',recutNone:'كل القطع مقصوصة بالفعل',recutDone:'اتقص {n} قطعة',recutting:'بيقص {i} من {n}…',
 importFits:'استيراد من Fits',impTitle:'نقل دولابك من Fits',impIntro:'الأداة دي بتنقل قطعك بصورها ومعلوماتها (الاسم، القسم، البراند، الخامات، اللون، الموسم) وتقص خلفية كل صورة تلقائيًا. اختار مصدر البيانات:',
@@ -390,7 +391,7 @@ backupNote:'All your data lives only on this computer (nothing goes online). Exp
 dropHere:'Drop photos to add them to your closet',uncategorized:'Other',addCat:'+ New category',catPrompt:'New category name',close:'Close',
 whoIs:'Who’s using the closet?',addProfile:'Add profile',editProfile:'Edit profile',edit:'Edit',choosePhoto:'Choose photo',removePhoto:'Remove photo',profileNamePh:'e.g. Youssef',
 deleteProfile:'Delete profile',confirmDelProfile:'Delete the profile "{n}"? Its closet, outfits and planner will be erased for good.',switchProfile:'Switch profile',me:'Me',back:'Back',profile:'Profile',
-size:'Size',general:'General',parentCat:'Place under',mainCat:'Main category',photos:'Photos',addPhoto:'Add photo',makeCover:'Make cover',delPhoto:'Delete photo',cover:'Cover',maxPhotos:'Up to {n} photos per item',photosHint:'Add the front, back and any other angles — up to {n} photos. You can drop photos here too.',swapPhoto:'Switch photo',
+size:'Size',general:'General',parentCat:'Place under',mainCat:'Main category',photos:'Photos',addPhoto:'Add photo',makeCover:'Make cover',delPhoto:'Delete photo',cover:'Cover',maxPhotos:'Up to {n} photos per item',prevPhoto:'Previous picture',nextPhoto:'Next picture',photosHint:'Add the front, back and any other angles — up to {n} photos. You can drop photos here too.',swapPhoto:'Switch photo',
 aiCut:'Cut out (AI)',simpleCut:'Simple cut',aiNote:'Every item is cut out from its background automatically with AI.',aiDownloading:'Downloading the cut-out model (first time only)… {p}%',aiFail:'AI model unavailable right now (needs internet the first time) — used the simple cut instead',
 recutAll:'Cut out all items',recutNone:'All items are already cut out',recutDone:'{n} items cut out',recutting:'Cutting {i} of {n}…',
 importFits:'Import from Fits',impTitle:'Move your closet from Fits',impIntro:'This tool brings your pieces over with their photos and details (name, category, brand, materials, color, season) and cuts every photo out of its background. Choose a source:',
@@ -650,7 +651,7 @@ function openItem(id){const it=itemById(id);if(!it)return;
  const d={photos:[{img:it.img,orig:it.orig||it.img},...(it.gallery||[]).map(g=>({img:g.img,orig:g.orig||g.img}))],cur:0,
   fav:!!it.fav,materials:new Set(it.materials||[]),colors:new Set(it.colors||[]),seasons:new Set(it.seasons||[])};
  const used=st.boards.filter(b=>b.elements.some(e=>e.itemId===id)).length;
- const md=modal(`<div class="item-md"><div><div class="im-img checker" id="imBox"><img id="imImg" src="${d.photos[0].img}" alt=""><span class="im-badge" id="imBadge"></span></div>
+ const md=modal(`<div class="item-md"><div><div class="im-img checker" id="imBox"><img id="imImg" src="${d.photos[0].img}" alt=""><span class="im-badge" id="imBadge"></span>${[-1,1].map(n=>`<button type="button" class="im-ar" data-n="${n}" aria-label="${t(n<0?'prevPhoto':'nextPhoto')}" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${n<0?'M15 5l-7 7 7 7':'M9 5l7 7-7 7'}"/></svg></button>`).join('')}</div>
   <div class="im-thumbs" id="imThumbs"></div><p class="muted sm" style="margin:6px 0 0">${t('photosHint',{n:MAX_PHOTOS})}</p>
   <div class="bgt"><button class="btn sm" id="bgAi">${ic('wand',15)} ${t('aiCut')}</button><button class="btn ghost sm" id="bgDo">${t('simpleCut')}</button><label class="tol">${t('tolerance')} <input type="range" id="bgTol" min="5" max="90" value="30"></label>
   <button class="btn ghost sm" id="bgOrig">${t('restore')}</button><button class="btn ghost sm" id="bgNew">${t('changePhoto')}</button>${window.canStudio?.(it)?`<button class="btn ghost sm" id="bgStudio">✨ ${t('studioBtn')}</button>`:''}</div><p class="muted sm" id="bgMsg" style="margin:8px 0 0"></p></div>
@@ -666,7 +667,7 @@ function openItem(id){const it=itemById(id);if(!it)return;
   <div class="md-f"><button class="btn ghost danger" id="iDel">${ic('trash',15)} ${t('delete')}</button><span class="sp"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn" id="iSave">${t('save')}</button></div></div></div>`,{wide:true});
  chipEditor($('#iMat',md),materialOptions(),d.materials,matLabel,matCanon);colorChips($('#iCol',md),d.colors);toggleChips($('#iSea',md),SEASONS,d.seasons);
  let bgOn=false;const P=()=>d.photos[d.cur];
- let ph0;const drawPhotos=()=>{const k=d.photos.map(p=>p.img.length+p.img.slice(-12)).join();if(ph0===undefined)ph0=k;else if(k!==ph0)md.dataset.dirty='1';$('#imImg',md).src=P().img;$('#imBadge',md).textContent=d.photos.length>1?`${d.cur+1} / ${d.photos.length}`:'';
+ let ph0;const drawPhotos=()=>{const k=d.photos.map(p=>p.img.length+p.img.slice(-12)).join();if(ph0===undefined)ph0=k;else if(k!==ph0)md.dataset.dirty='1';$('#imImg',md).src=P().img;$$('.im-ar',md).forEach(b=>b.hidden=d.photos.length<2);$('#imBadge',md).textContent=d.photos.length>1?`${d.cur+1} / ${d.photos.length}`:'';
   $('#imThumbs',md).innerHTML=d.photos.map((p,i)=>`<button type="button" class="imt ${i===d.cur?'on':''}" data-i="${i}">${i===0?`<em>${t('cover')}</em>`:''}<img src="${p.img}" alt=""></button>`).join('')+
    (d.photos.length<MAX_PHOTOS?`<button type="button" class="imt add" id="imAdd" title="${t('addPhoto')}">${ic('plus',20)}</button>`:'')+
    (d.photos.length>1?`<span class="imt-acts">${d.cur>0?`<button type="button" class="btn ghost sm" id="imCover">${t('makeCover')}</button>`:''}<button type="button" class="btn ghost sm danger" id="imDelP">${ic('trash',14)} ${t('delPhoto')}</button></span>`:'')};
@@ -690,6 +691,11 @@ function openItem(id){const it=itemById(id);if(!it)return;
   else if(e.target.closest('#imDelP')){d.photos.splice(d.cur,1);d.cur=Math.max(0,d.cur-1);drawPhotos()}};
  const box=$('#imBox',md);box.ondragover=e=>{e.preventDefault();box.classList.add('drop')};box.ondragleave=()=>box.classList.remove('drop');
  box.ondrop=e=>{e.preventDefault();e.stopPropagation();box.classList.remove('drop');document.body.classList.remove('dragging');addPhotos([...e.dataTransfer.files])};
+ // more than one picture: arrows or a sideways swipe on the picture turn to the next one
+ const turn=n=>{const l=d.photos.length;if(l<2)return;d.cur=(d.cur+n+l)%l;bgOn=false;drawPhotos()};let sx=null,sy=0;
+ box.addEventListener('click',e=>{const b=e.target.closest('.im-ar');if(b)turn(+b.dataset.n)});
+ box.addEventListener('touchstart',e=>{sx=e.touches.length===1?e.touches[0].clientX:null;sy=e.touches[0].clientY},{passive:true});
+ box.addEventListener('touchend',e=>{if(sx===null)return;const q=e.changedTouches[0],x=q.clientX-sx,y=q.clientY-sy;sx=null;if(Math.abs(x)>36&&Math.abs(x)>Math.abs(y)*1.4)turn(x<0?1:-1)});
  drawPhotos();runHooks('itemExtrasWire',md,it);
  $('#iFav',md).onclick=e=>{d.fav=!d.fav;e.currentTarget.classList.toggle('on',d.fav)};
  $('#iSave',md).onclick=async()=>{const[cov,...rest]=d.photos;
@@ -1138,34 +1144,34 @@ async function boot(){
  catch(e){$('#view').innerHTML=`<div class="empty"><h2>Storage error</h2><p>${esc(e&&e.message)}</p></div>`;return}
  renderNav();showPicker()}
 </script>
-<script src="color.js?v=202612282045"></script>
-<script src="vibe.js?v=202612282045"></script>
-<script src="closet-tools.js?v=202612282045"></script>
-<script src="outfits.js?v=202612282045"></script>
-<script src="dressup.js?v=202612282045"></script>
-<script src="calendar.js?v=202612282045"></script>
-<script src="stylist.js?v=202612282045"></script>
-<script src="measure.js?v=202612282045"></script>
-<script src="measure-guide.js?v=202612282045"></script>
-<script src="archive.js?v=202612282045"></script>
-<script src="collections.js?v=202612282045"></script>
-<script src="advisor.js?v=202612282045"></script>
-<script src="websearch.js?v=202612282045"></script>
-<script src="mannequin.js?v=202612282045"></script>
-<script src="shopping.js?v=202612282045"></script>
-<script src="sizecharts.js?v=202612282045"></script>
-<script src="backup-all.js?v=202612282045"></script>
-<script src="board-tools.js?v=202612282045"></script>
-<script src="tie-ref.js?v=202612282045"></script>
-<script src="gemini.js?v=202612282045"></script>
-<script src="mobile.js?v=202612282045"></script>
-<script src="look.js?v=202612282045"></script>
-<script src="tryon.js?v=202612282045"></script>
-<script src="outfit-sheet.js?v=202612282045"></script>
-<script src="visualize.js?v=202612282045"></script>
-<script src="worn-auto.js?v=202612282045"></script>
-<script src="cloud-config.js?v=202612282045"></script>
-<script src="cloud.js?v=202612282045"></script>
+<script src="color.js?v=202612282049"></script>
+<script src="vibe.js?v=202612282049"></script>
+<script src="closet-tools.js?v=202612282049"></script>
+<script src="outfits.js?v=202612282049"></script>
+<script src="dressup.js?v=202612282049"></script>
+<script src="calendar.js?v=202612282049"></script>
+<script src="stylist.js?v=202612282049"></script>
+<script src="measure.js?v=202612282049"></script>
+<script src="measure-guide.js?v=202612282049"></script>
+<script src="archive.js?v=202612282049"></script>
+<script src="collections.js?v=202612282049"></script>
+<script src="advisor.js?v=202612282049"></script>
+<script src="websearch.js?v=202612282049"></script>
+<script src="mannequin.js?v=202612282049"></script>
+<script src="shopping.js?v=202612282049"></script>
+<script src="sizecharts.js?v=202612282049"></script>
+<script src="backup-all.js?v=202612282049"></script>
+<script src="board-tools.js?v=202612282049"></script>
+<script src="tie-ref.js?v=202612282049"></script>
+<script src="gemini.js?v=202612282049"></script>
+<script src="mobile.js?v=202612282049"></script>
+<script src="look.js?v=202612282049"></script>
+<script src="tryon.js?v=202612282049"></script>
+<script src="outfit-sheet.js?v=202612282049"></script>
+<script src="visualize.js?v=202612282049"></script>
+<script src="worn-auto.js?v=202612282049"></script>
+<script src="cloud-config.js?v=202612282049"></script>
+<script src="cloud.js?v=202612282049"></script>
 <script>boot()</script>
 </body>
 </html>
