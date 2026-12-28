@@ -355,7 +355,7 @@ front:'للأمام',backward:'للخلف',flip:'قلب',font:'الخط',fontSan
 hint:'اسحب القطع للكانفس أو اضغط عليها · دبل كليك على النص لتعديله · Delete للحذف · Ctrl+Z للتراجع',saved:'اتحفظ ✓',saving:'بيحفظ…',undo:'تراجع',redo:'إعادة',
 pickOutfit:'أوتفيت يوم {d}',removePlan:'إلغاء',noOutfitsYet:'اعمل أوتفيتات الأول عشان تخطط بيها.',plannerSub:'خطط هتلبس إيه كل يوم',
 settings:'الإعدادات',language:'اللغة',theme:'المظهر',themeSys:'تلقائي',themeLight:'فاتح',themeDark:'داكن',backup:'النسخ الاحتياطي',exportB:'تصدير',importB:'استيراد',
-backupNote:'كل بياناتك محفوظة على الجهاز ده بس (مش على النت). اعمل نسخة احتياطية كل فترة واحفظها في مكان آمن.',imported:'تم الاستيراد',badFile:'الملف ده مش نسخة احتياطية صحيحة',storage:'المساحة المستخدمة',
+picsIn:'اتبدلت {n} صورة بجودة أعلى',picsLeft:'{n} اتسابت زي ما هي',backupNote:'كل بياناتك محفوظة على الجهاز ده بس (مش على النت). اعمل نسخة احتياطية كل فترة واحفظها في مكان آمن.',imported:'تم الاستيراد',badFile:'الملف ده مش نسخة احتياطية صحيحة',storage:'المساحة المستخدمة',
 dropHere:'سيب الصور هنا عشان تضيفها لدولابك',uncategorized:'أخرى',addCat:'+ قسم جديد',catPrompt:'اسم القسم الجديد',close:'إغلاق',
 whoIs:'مين هيستخدم الدولاب؟',addProfile:'إضافة يوزر',editProfile:'تعديل اليوزر',edit:'تعديل',choosePhoto:'اختار صورة',removePhoto:'شيل الصورة',profileNamePh:'مثلًا: يوسف',
 deleteProfile:'حذف اليوزر',confirmDelProfile:'تحذف يوزر "{n}"؟ دولابه وأوتفيتاته ومخططه هيتمسحوا كلهم ومش هينفع ترجعهم.',switchProfile:'تبديل اليوزر',me:'أنا',back:'رجوع',profile:'يوزر',
@@ -387,7 +387,7 @@ front:'Forward',backward:'Backward',flip:'Flip',font:'Font',fontSans:'Sans',font
 hint:'Drag pieces onto the canvas or click them · double-click text to edit · Delete to remove · Ctrl+Z to undo',saved:'Saved ✓',saving:'Saving…',undo:'Undo',redo:'Redo',
 pickOutfit:'Outfit for {d}',removePlan:'Clear',noOutfitsYet:'Create some outfits first to plan with them.',plannerSub:'Plan what to wear each day',
 settings:'Settings',language:'Language',theme:'Theme',themeSys:'System',themeLight:'Light',themeDark:'Dark',backup:'Backup',exportB:'Export',importB:'Import',
-backupNote:'All your data lives only on this computer (nothing goes online). Export a backup now and then and keep it somewhere safe.',imported:'Imported',badFile:'That file is not a valid backup',storage:'Storage used',
+picsIn:'{n} pictures replaced with sharper ones',picsLeft:'{n} left as they were',backupNote:'All your data lives only on this computer (nothing goes online). Export a backup now and then and keep it somewhere safe.',imported:'Imported',badFile:'That file is not a valid backup',storage:'Storage used',
 dropHere:'Drop photos to add them to your closet',uncategorized:'Other',addCat:'+ New category',catPrompt:'New category name',close:'Close',
 whoIs:'Who’s using the closet?',addProfile:'Add profile',editProfile:'Edit profile',edit:'Edit',choosePhoto:'Choose photo',removePhoto:'Remove photo',profileNamePh:'e.g. Youssef',
 deleteProfile:'Delete profile',confirmDelProfile:'Delete the profile "{n}"? Its closet, outfits and planner will be erased for good.',switchProfile:'Switch profile',me:'Me',back:'Back',profile:'Profile',
@@ -1049,8 +1049,19 @@ function openSettings(){const th=lsGet('fits-theme')||'system';
   delete $('#modal-root').dataset.busy;closeModal();toast(t('recutDone',{n:todo.length}));render()}}
 function exportBackup(){const data={app:'fits-desktop',version:1,date:new Date().toISOString(),items:st.items,boards:st.boards,media:Object.values(st.media),plans:st.plans,settings:st.settings};
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download=`fits-backup-${(curProf?.name||'').replace(/[\\/:*?"<>|\s]+/g,'-')}-${ymd(new Date())}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+// sharper pictures made by Tools/topaz-upscale: each one replaces exactly the picture it was made from; one changed since then is left alone
+async function importPictures(data){const tg=s=>s.length+':'+s.slice(-12),by={};let n=0,left=0;
+ for(const p of data.pictures||[])if(typeof p.img==='string'&&p.img.startsWith('data:image/'))(by[p.id]??=[]).push(p);
+ for(const id in by){const it=itemById(id);if(!it){left+=by[id].length;continue}
+  const was=it.img,wornOk=!it.wornOf||it.wornOf===tg(was||''),wpOk=!it.wp?.of||it.wp.of===tg(was||'');let ch=0;
+  if(it.wp)it.wp={...it.wp};if(it.gallery)it.gallery=it.gallery.map(g=>({...g}));
+  for(const p of by[id]){const[o,k]=p.key==='img'||p.key==='worn'?[it,p.key]:/^wp_[cofnta]$/.test(p.key)?[it.wp,p.key.slice(3)]:/^g\d$/.test(p.key)?[it.gallery?.[+p.key[1]],'img']:[];
+   if(o&&typeof o[k]==='string'&&tg(o[k])===p.was){o[k]=p.img;ch++}else left++}
+  if(!ch)continue;if(it.img!==was){if(wornOk&&it.worn)it.wornOf=tg(it.img);if(wpOk&&it.wp)it.wp.of=tg(it.img)}
+  await DB.put('items',it);n+=ch}
+ closeModal();render();toast(t('picsIn',{n})+(left?' · '+t('picsLeft',{n:left}):''))}
 async function importBackup(){const[f]=await pickFiles({multiple:false,accept:'.json,application/json'});if(!f)return;
- let data;try{data=JSON.parse(await f.text());if(data.app!=='fits-desktop')throw 0}catch(e){toast(t('badFile'));return}
+ let data;try{data=JSON.parse(await f.text());if(data.app==='fits-pictures')return importPictures(data);if(data.app!=='fits-desktop')throw 0}catch(e){toast(t('badFile'));return}
  for(const it of data.items||[])await DB.put('items',it);for(const b of data.boards||[])await DB.put('boards',b);for(const m of data.media||[])await DB.put('media',m);
  await loadAll();Object.assign(st.plans,data.plans||{});const ids=new Set(st.settings.customCats.map(c=>c.id));(data.settings?.customCats||[]).forEach(c=>{if(!ids.has(c.id))st.settings.customCats.push(c)});
  await saveMeta();closeModal();render();toast(t('imported'))}
@@ -1144,34 +1155,34 @@ async function boot(){
  catch(e){$('#view').innerHTML=`<div class="empty"><h2>Storage error</h2><p>${esc(e&&e.message)}</p></div>`;return}
  renderNav();showPicker()}
 </script>
-<script src="color.js?v=202612282049"></script>
-<script src="vibe.js?v=202612282049"></script>
-<script src="closet-tools.js?v=202612282049"></script>
-<script src="outfits.js?v=202612282049"></script>
-<script src="dressup.js?v=202612282049"></script>
-<script src="calendar.js?v=202612282049"></script>
-<script src="stylist.js?v=202612282049"></script>
-<script src="measure.js?v=202612282049"></script>
-<script src="measure-guide.js?v=202612282049"></script>
-<script src="archive.js?v=202612282049"></script>
-<script src="collections.js?v=202612282049"></script>
-<script src="advisor.js?v=202612282049"></script>
-<script src="websearch.js?v=202612282049"></script>
-<script src="mannequin.js?v=202612282049"></script>
-<script src="shopping.js?v=202612282049"></script>
-<script src="sizecharts.js?v=202612282049"></script>
-<script src="backup-all.js?v=202612282049"></script>
-<script src="board-tools.js?v=202612282049"></script>
-<script src="tie-ref.js?v=202612282049"></script>
-<script src="gemini.js?v=202612282049"></script>
-<script src="mobile.js?v=202612282049"></script>
-<script src="look.js?v=202612282049"></script>
-<script src="tryon.js?v=202612282049"></script>
-<script src="outfit-sheet.js?v=202612282049"></script>
-<script src="visualize.js?v=202612282049"></script>
-<script src="worn-auto.js?v=202612282049"></script>
-<script src="cloud-config.js?v=202612282049"></script>
-<script src="cloud.js?v=202612282049"></script>
+<script src="color.js?v=202612282128"></script>
+<script src="vibe.js?v=202612282128"></script>
+<script src="closet-tools.js?v=202612282128"></script>
+<script src="outfits.js?v=202612282128"></script>
+<script src="dressup.js?v=202612282128"></script>
+<script src="calendar.js?v=202612282128"></script>
+<script src="stylist.js?v=202612282128"></script>
+<script src="measure.js?v=202612282128"></script>
+<script src="measure-guide.js?v=202612282128"></script>
+<script src="archive.js?v=202612282128"></script>
+<script src="collections.js?v=202612282128"></script>
+<script src="advisor.js?v=202612282128"></script>
+<script src="websearch.js?v=202612282128"></script>
+<script src="mannequin.js?v=202612282128"></script>
+<script src="shopping.js?v=202612282128"></script>
+<script src="sizecharts.js?v=202612282128"></script>
+<script src="backup-all.js?v=202612282128"></script>
+<script src="board-tools.js?v=202612282128"></script>
+<script src="tie-ref.js?v=202612282128"></script>
+<script src="gemini.js?v=202612282128"></script>
+<script src="mobile.js?v=202612282128"></script>
+<script src="look.js?v=202612282128"></script>
+<script src="tryon.js?v=202612282128"></script>
+<script src="outfit-sheet.js?v=202612282128"></script>
+<script src="visualize.js?v=202612282128"></script>
+<script src="worn-auto.js?v=202612282128"></script>
+<script src="cloud-config.js?v=202612282128"></script>
+<script src="cloud.js?v=202612282128"></script>
 <script>boot()</script>
 </body>
 </html>
