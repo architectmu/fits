@@ -666,7 +666,7 @@ function openItem(id){const it=itemById(id);if(!it)return;
   <div class="md-f"><button class="btn ghost danger" id="iDel">${ic('trash',15)} ${t('delete')}</button><span class="sp"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn" id="iSave">${t('save')}</button></div></div></div>`,{wide:true});
  chipEditor($('#iMat',md),materialOptions(),d.materials,matLabel,matCanon);colorChips($('#iCol',md),d.colors);toggleChips($('#iSea',md),SEASONS,d.seasons);
  let bgOn=false;const P=()=>d.photos[d.cur];
- const drawPhotos=()=>{$('#imImg',md).src=P().img;$('#imBadge',md).textContent=d.photos.length>1?`${d.cur+1} / ${d.photos.length}`:'';
+ let ph0;const drawPhotos=()=>{const k=d.photos.map(p=>p.img.length+p.img.slice(-12)).join();if(ph0===undefined)ph0=k;else if(k!==ph0)md.dataset.dirty='1';$('#imImg',md).src=P().img;$('#imBadge',md).textContent=d.photos.length>1?`${d.cur+1} / ${d.photos.length}`:'';
   $('#imThumbs',md).innerHTML=d.photos.map((p,i)=>`<button type="button" class="imt ${i===d.cur?'on':''}" data-i="${i}">${i===0?`<em>${t('cover')}</em>`:''}<img src="${p.img}" alt=""></button>`).join('')+
    (d.photos.length<MAX_PHOTOS?`<button type="button" class="imt add" id="imAdd" title="${t('addPhoto')}">${ic('plus',20)}</button>`:'')+
    (d.photos.length>1?`<span class="imt-acts">${d.cur>0?`<button type="button" class="btn ghost sm" id="imCover">${t('makeCover')}</button>`:''}<button type="button" class="btn ghost sm danger" id="imDelP">${ic('trash',14)} ${t('delPhoto')}</button></span>`:'')};

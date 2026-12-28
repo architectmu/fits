@@ -137,3 +137,38 @@ document.head.insertAdjacentHTML('beforeend',`<meta name="apple-mobile-web-app-c
 </style>`);
 Object.assign(S.en,{mFilters:'Categories',mMore:'More'});
 Object.assign(S.ar,{mFilters:'الأقسام',mMore:'المزيد'});
+
+/* ---- the grey bar: drag a sheet down to close it ---- */
+document.head.insertAdjacentHTML('beforeend',`<style>@media (max-width:760px){
+ #modal-root .md{overscroll-behavior:none}
+ #modal-root .md::before{position:sticky;top:-18px;z-index:4;flex:none;width:auto;height:32px;margin:-18px -16px 4px;border-radius:0;cursor:grab;touch-action:none;
+  background:linear-gradient(var(--off),var(--off)) 50% 10px/38px 5px no-repeat,var(--bg)}
+}</style>`);
+Object.assign(S.en,{sheetDirty:'You have unsaved changes. Pull down again to discard them.'});
+Object.assign(S.ar,{sheetDirty:'فيه تعديلات ما اتحفظتش. اسحب تاني لو عايز تقفل من غير حفظ.'});
+(()=>{const root=$('#modal-root'),phone=matchMedia('(max-width:760px)');let g=null;
+ const edited=e=>{const m=e.target.closest('.md');if(m&&e.target.closest('.fld,.ck'))m.dataset.dirty='1'};
+ root.addEventListener('input',edited);root.addEventListener('change',edited);
+ const start=(el,x,y)=>{g=null;const md=el.closest?.('#modal-root .md');if(!md||!phone.matches||root.dataset.busy)return;
+  const bar=y-md.getBoundingClientRect().top<44;
+  if(!bar){if(el.closest('input[type=range],canvas,.drag-h'))return;for(let n=el;n;n=n.parentElement){if(n.scrollTop>0)return;if(n===md)break}}
+  g={md,bar,x,y,on:false,d:0,ly:y,lt:performance.now(),v:0}};
+ const move=(x,y,e)=>{if(!g)return;const dx=x-g.x,dy=y-g.y;
+  if(!g.on){if(Math.abs(dx)<6&&Math.abs(dy)<6){if(g.bar&&e.cancelable)e.preventDefault();return}
+   if(dy<=0||Math.abs(dx)>dy){if(!g.bar)g=null;return}
+   g.on=true;document.activeElement?.blur?.();g.md.style.transition='none'}
+  if(e.cancelable)e.preventDefault();const n=performance.now();if(n>g.lt){g.v=.6*(y-g.ly)/(n-g.lt)+.4*g.v;g.lt=n;g.ly=y}
+  g.d=Math.max(0,dy);g.md.style.transform=`translateY(${g.d}px)`};
+ const end=cancel=>{const s=g;g=null;if(!s||!s.on)return;const md=s.md;if(performance.now()-s.lt>90)s.v=0;
+  let go=!cancel&&!root.dataset.busy&&(s.d>Math.min(140,md.offsetHeight*.3)||(s.d>30&&s.v>.5));
+  if(go&&md.dataset.dirty){delete md.dataset.dirty;toast(t('sheetDirty'));go=false}
+  md.style.transition='transform .24s cubic-bezier(.32,.72,0,1)';
+  if(!go){md.style.transform='';return}
+  md.style.transform='translateY(100%)';md.parentElement.style.pointerEvents='none';setTimeout(()=>{if(md.isConnected)closeModal()},230)};
+ root.addEventListener('touchstart',e=>{if(e.touches.length>1){end(true);return}const p=e.touches[0];start(e.target,p.clientX,p.clientY)},{passive:true});
+ root.addEventListener('touchmove',e=>{const p=e.touches[0];move(p.clientX,p.clientY,e)},{passive:false});
+ root.addEventListener('touchend',()=>end(false));root.addEventListener('touchcancel',()=>end(true));
+ // a narrow window on the computer: the bar works with the mouse too
+ root.addEventListener('mousedown',e=>{if(e.button)return;start(e.target,e.clientX,e.clientY);if(g&&!g.bar)g=null;if(g)e.preventDefault()});
+ addEventListener('mousemove',e=>{if(g&&e.buttons)move(e.clientX,e.clientY,e)});addEventListener('mouseup',()=>end(false));
+})();

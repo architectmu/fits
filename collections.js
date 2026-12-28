@@ -80,7 +80,7 @@ function editWish(c,en){const isNew=!en,d={img:en?.img||''};
   <p class="muted sm" id="wMsg"></p>
   <div class="md-f">${!isNew?`<button class="btn ghost danger" id="wDel">${t('colRemove')}</button>`:''}<span class="sp"></span><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn" id="wOk">${t('save')}</button></div>`,{wide:true});
  $('#wPh',md).onclick=async()=>{const[f]=await pickFiles({multiple:false});if(!f)return;$('#wMsg',md).textContent=t('processing',{i:1,n:1});
-  try{const p=await processFile(f);d.img=p.img;$('#wPh',md).innerHTML=`<img src="${d.img}" alt="">`}catch(err){console.warn(err)}$('#wMsg',md).textContent=''};
+  try{const p=await processFile(f);d.img=p.img;md.dataset.dirty='1';$('#wPh',md).innerHTML=`<img src="${d.img}" alt="">`}catch(err){console.warn(err)}$('#wMsg',md).textContent=''};
  $('#wOk',md).onclick=async()=>{const name=$('#wN',md).value.trim();if(!name&&!d.img)return $('#wN',md).focus();
   const url=$('#wU',md).value.trim(),rec={name,brand:$('#wB',md).value.trim(),price:$('#wP',md).value.trim(),url:/^https?:\/\//i.test(url)?url:'',notes:$('#wT',md).value.trim(),img:d.img,got:!!$('#wG',md)?.checked};
   if(isNew)c.entries.push({id:uid(),kind:'wish',...rec});else Object.assign(en,rec);await saveCols();closeModal();renderCollections()};
