@@ -38,9 +38,10 @@ async function flush(){if(!CLOUD.on||CLOUD.pushing||!CLOUD.queue.size)return;CLO
  CLOUD.pushing=false;cloudBadge();if(CLOUD.queue.size)scheduleFlush(500)}
 
 /* ---- pull: everything changed since the last pull on this device ---- */
-async function pull({quiet=false}={}){if(!CLOUD.on||CLOUD.pulling)return 0;CLOUD.pulling=true;let n=0;const touched=new Set();
- try{for(;;){let q=CLOUD.sb.from('records').select('pid,store,id,data,deleted,updated_at').order('updated_at',{ascending:true}).limit(25);
-   if(CLOUD.since)q=q.gt('updated_at',CLOUD.since);const {data,error}=await q;if(error)throw error;if(!data.length)break;
+async function pull({quiet=false}={}){if(!CLOUD.on||CLOUD.pulling)return 0;CLOUD.pulling=true;let n=0,lim=10;const touched=new Set();
+ try{for(;;){let q=CLOUD.sb.from('records').select('pid,store,id,data,deleted,updated_at').order('updated_at',{ascending:true}).limit(lim);
+   if(CLOUD.since)q=q.gt('updated_at',CLOUD.since);const {data,error}=await q;if(error){if(lim>1){lim=Math.ceil(lim/3);continue}throw error} // big pictures on a slow line: ask for fewer at a time
+   if(!data.length)break;
    const byPid={};data.forEach(r=>(byPid[r.pid]=byPid[r.pid]||[]).push(r));
    for(const [pid,rows] of Object.entries(byPid)){const db=await rawOpen(pid);
     try{for(const r of rows){if(CLOUD.queue.has(qKey(r.pid,r.store,r.id)))continue; // a local edit is waiting to go up: it wins
