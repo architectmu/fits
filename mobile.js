@@ -36,7 +36,7 @@ HOOKS.loaded.push(where=>{if(where!=='closet'||!isPhone())return;const tool=$('.
 
 document.head.insertAdjacentHTML('beforeend',`<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Fits">
-<link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#f5f5f7">
+<link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#ffffff">
 <style>
 .m-only{display:none}
 .top{padding-top:env(safe-area-inset-top)}
