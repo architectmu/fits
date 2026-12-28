@@ -59,6 +59,7 @@ async function refreshAfterPull(touched){
  if(curProf&&touched.has(curProf.id)){
   // never pull the rug from under an open window or the outfit editor; try again shortly
   if($('#modal-root').children.length||st.view==='editor'){setTimeout(()=>refreshAfterPull(new Set([curProf.id])),4000);return}
+  COLS=null; // collections keep their own copy: drop it so the pulled one shows (and an old copy is never saved over it)
   await loadAll();render()}}
 
 /* ---- hook the app's storage so every local change is queued ---- */

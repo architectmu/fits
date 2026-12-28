@@ -27,7 +27,7 @@ const dragH=()=>`<span class="drag-h" title="${t('dragMe')}">⠿</span>`;
 async function renderCollections(){const list=await loadCols();let c=list.find(x=>x.id===st.col)||list[0];st.col=c.id;
  const eImg=e=>e.kind==='item'?itemById(e.itemId)?.img:e.img,eName=e=>e.kind==='item'?(itemById(e.itemId)?.name||catName(itemById(e.itemId)?.category||'')):e.name;
  const total=c.entries.filter(e=>e.kind==='wish'&&!e.got).reduce((s,e)=>s+(parseFloat(e.price)||0),0);
- $('#view').innerHTML=`<div class="page"><div class="page-h"><div><h1>${t('collections')}</h1><p class="muted">${t('colSub')}</p></div>
+ $('#view').innerHTML=`<div class="page"><div class="page-h"><div><h1>${t('colTitle')}</h1><p class="muted">${t('colSub')}</p></div>
   <button class="btn ghost" id="colNew">${ic('plus',15)} ${t('colNew')}</button></div>
   <div class="col-tabs" id="colTabs">${list.map(x=>`<button class="col-tab ${x===c?'on':''}" data-id="${x.id}">${dragH()}<span>${esc(x.emoji||'•')} ${esc(x.name)}</span><small>${x.entries.length}</small></button>`).join('')}</div>
   <div class="col-head"><div><h2>${esc(c.emoji||'')} ${esc(c.name)}</h2>${total?`<span class="muted sm">${t('colTotal',{n:total.toLocaleString()})}</span>`:''}</div><span class="sp"></span>
@@ -105,11 +105,11 @@ renderGrid=function(){_renderGridCol();const g=$('#grid');if(g)g.classList.toggl
 // switching to "My order" needs the drag wiring, so re-render the closet
 document.addEventListener('change',e=>{if(e.target.id==='sort'&&st.view==='closet'){st.f.sort=e.target.value;renderCloset()}},true);
 
-Object.assign(S.en,{collections:'Collections',colSub:'Wishlist, capsules, trips — any list, in your order',wishlist:'Wishlist',colNew:'New collection',colEditT:'Edit collection',colEmoji:'Icon',colName:'Name',colNamePh:'e.g. Summer capsule',
+Object.assign(S.en,{collections:'Wishlist',colTitle:'Collections',colSub:'Wishlist, capsules, trips — any list, in your order',wishlist:'Wishlist',colNew:'New collection',colEditT:'Edit collection',colEmoji:'Icon',colName:'Name',colNamePh:'e.g. Summer capsule',
  colAddCloset:'Add from closet',colAddWish:'Add something to buy',colEditWish:'Edit',colOwned:'In your closet',colWish:'To buy',colGot:'Got it',colGotIt:'I bought it',colTotal:'Still to buy: {n}',
  colEmpty:'Empty for now. Add pieces from your closet or things you want to buy.',colHint:'Drag ⠿ to change the order.',colAdded:'Added {n}',colRemoved:'Removed',colRemove:'Remove from list',colOpenPiece:'Open piece',
  colPhoto:'Photo',colWishPh:'e.g. Brown suede loafers',colPrice:'Price',colLink:'Link',colOpenLink:'Open link',colAddTo:'Add to collection',dragMe:'Drag to reorder',sortCustom:'My order'});
-Object.assign(S.ar,{collections:'الكوليكشنز',colSub:'الويش ليست، كبسولات، سفريات — أي ليستة وبالترتيب اللي يعجبك',wishlist:'الويش ليست',colNew:'كوليكشن جديد',colEditT:'تعديل الكوليكشن',colEmoji:'أيقونة',colName:'الاسم',colNamePh:'مثلًا: كبسولة الصيف',
+Object.assign(S.ar,{collections:'الويش ليست',colTitle:'الكوليكشنز',colSub:'الويش ليست، كبسولات، سفريات — أي ليستة وبالترتيب اللي يعجبك',wishlist:'الويش ليست',colNew:'كوليكشن جديد',colEditT:'تعديل الكوليكشن',colEmoji:'أيقونة',colName:'الاسم',colNamePh:'مثلًا: كبسولة الصيف',
  colAddCloset:'ضيف من دولابي',colAddWish:'ضيف حاجة عايز أشتريها',colEditWish:'تعديل',colOwned:'في دولابك',colWish:'هشتريها',colGot:'اشتريتها',colGotIt:'اشتريتها خلاص',colTotal:'لسه هتشتري بـ: {n}',
  colEmpty:'فاضي دلوقتي. ضيف قطع من دولابك أو حاجات عايز تشتريها.',colHint:'اسحب ⠿ عشان تغير الترتيب.',colAdded:'اتضاف {n}',colRemoved:'اتشال',colRemove:'شيلها من الليستة',colOpenPiece:'افتح القطعة',
  colPhoto:'صورة',colWishPh:'مثلًا: لوفر شامواه بني',colPrice:'السعر',colLink:'اللينك',colOpenLink:'افتح اللينك',colAddTo:'ضيف لكوليكشن',dragMe:'اسحب لتغيير الترتيب',sortCustom:'ترتيبي'});
