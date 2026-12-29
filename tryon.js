@@ -181,6 +181,11 @@ function tryGloveHand(k,g){const memo=g.fit||(g.fit={});if(memo['gl'+k])return m
  // the middle of its cuff goes on the middle of the wrist
  let l=w,r=0;const Y=Math.round(t+(e-t)*.08);for(let X=a;X<=b;X++)if(on(X,Y)){if(X<l)l=X;r=X}const s=GLOVE.h/(e-t+1),q=g.sw/g.bw,sx=X=>g.sx+(X-g.x0)*q,c=mkCanvas(FG.mw,FG.H),x=c.getContext('2d');x.imageSmoothingQuality='high';
  x.drawImage(g.im,sx(a),g.sy+(t-g.y0)*q,(b-a+1)*q,(e-t+1)*q,WRIST[k]-((l+r)/2-a)*s,WRIST[2]-GLOVE.up,(b-a+1)*s,GLOVE.h);return memo['gl'+k]=c}
+// with a watch on, the end of the glove is turned back on itself just below the watch
+function tryFold(c){const y0=WRIST[2]+26,b=13,f=mkCanvas(c.width,c.height),x=f.getContext('2d'),t=mkCanvas(c.width,b),q=t.getContext('2d');x.imageSmoothingQuality='high';
+ x.save();x.beginPath();x.rect(0,y0+2,c.width,900);x.clip();x.drawImage(c,0,0);x.restore();
+ q.save();q.translate(0,b);q.scale(1,-1);q.drawImage(c,0,y0-3,c.width,b,0,0,c.width,b);q.restore();q.globalCompositeOperation='source-atop';const g=q.createLinearGradient(0,0,0,b);g.addColorStop(0,'rgba(0,0,0,.28)');g.addColorStop(.25,'rgba(255,240,225,.16)');g.addColorStop(.8,'rgba(255,240,225,.08)');g.addColorStop(1,'rgba(0,0,0,.3)');q.fillStyle=g;q.fillRect(0,0,c.width,b);
+ const X=WRIST[1],w=1.07;x.save();x.shadowColor='rgba(0,0,0,.5)';x.shadowBlur=4;x.shadowOffsetY=2;x.drawImage(t,0,0,c.width,b,X-X*w,y0,c.width*w,b);x.restore();return f}
 function tryHand(k,g){if(g?.worn)return tryGloveHand(k,g);const key='hand'+k,memo=g?g.fit||(g.fit={}):TRY;if(memo[key]&&(g||memo.handOf===TRY.base))return memo[key];
  const c=mkCanvas(FG.mw,FG.H),x=c.getContext('2d'),cut=(cx,p)=>{cx.save();tryPoly(cx,k?mirror(p):p);cx.clip();cx.drawImage(TRY.base,0,-FG.up);cx.restore()};cut(x,MQ_HAND);
  if(!g){TRY.handOf=TRY.base;return TRY[key]=c}
@@ -310,11 +315,11 @@ async function tryCompose(on,o={}){const base=await tryBase(),own=!!TRY.own,coat
  else if(!W.shoes)clip([[80,1130],[380,1130],[380,1244],[80,1244]],model);
  // a hand's own picture: its wrist seam goes to the mannequin's, or just inside the sleeve
  if(aBag&&W.acc&&tryGlove(W.acc.it))aBag.g=tryGripGlove(aBag,W.acc.g);
- const handOn=(k,at)=>{const up=cover?aWatch&&k===1?17:3:0,X=at[0],Y=at[1]-up,lay=(q,flip,from,to)=>{const g=q.g,z=q.k,ax=q.at[0]*z,ay=q.at[1]*z,sc=q.at[2]/z,y0=(from??0)*z,h=(to?to*z:g.sh)-y0;x.save();x.translate(X,Y);if(flip)x.scale(-1,1);x.imageSmoothingQuality='high';x.drawImage(g.im,g.sx,g.sy+y0,g.sw,h,-ax*sc,(y0-ay)*sc,g.sw*sc,h*sc);x.restore()};
-  lay(H[k],H[k]===aRing&&k===0);if(k===1&&aWatch&&H[k]!==aWatch)lay(aWatch,false,177,297)};
+ const folded=gloved&&!!W.watch&&!H[1],handOn=(k,at)=>{const up=folded&&k===1?17:cover?aWatch&&k===1?17:3:0,X=at[0],Y=at[1]-up,lay=(q,flip,from,to)=>{const g=q.g,z=q.k,ax=q.at[0]*z,ay=q.at[1]*z,sc=q.at[2]/z,y0=(from??0)*z,h=(to?to*z:g.sh)-y0;x.save();x.translate(X,Y);if(flip)x.scale(-1,1);x.imageSmoothingQuality='high';x.drawImage(g.im,g.sx,g.sy+y0,g.sw,h,-ax*sc,(y0-ay)*sc,g.sw*sc,h*sc);x.restore()};
+  if(folded&&k===1)return lay(aWatch,false,0,292);lay(H[k],H[k]===aRing&&k===0);if(k===1&&aWatch&&H[k]!==aWatch)lay(aWatch,false,177,297)};
  // hands: out of the longest sleeve, in gloves when there are any
  const glove=W.acc&&tryGlove(W.acc.it);
- if(mq){for(const k of [0,1]){const at=cover?cover.p.hand?.[k]||[FG.cx+(k?1:-1)*(BODY.arm(cover.p.cuff)-19),cover.p.cuff]:[WRIST[k],WRIST[2]],h=tryHand(k,glove?W.acc.g:null);held[k]=[at,h];if(H[k]){x.save();if(cover){x.beginPath();x.rect(-FG.ox,at[1]-24,FG.W,900);x.clip()}handOn(k,at);x.restore()}else if(gloved&&cover&&(cover===W.outer||cover===W.mid)){x.save();x.beginPath();x.rect(-FG.ox,at[1]-3,FG.W,900);x.clip();x.drawImage(h,at[0]-WRIST[k],at[1]-WRIST[2]);x.restore()}else if(cover||glove)x.drawImage(h,at[0]-WRIST[k],at[1]-WRIST[2])}}
+ if(mq){for(const k of [0,1]){const at=cover?cover.p.hand?.[k]||[FG.cx+(k?1:-1)*(BODY.arm(cover.p.cuff)-19),cover.p.cuff]:[WRIST[k],WRIST[2]],h=folded&&k===1?tryFold(tryHand(k,W.acc.g)):tryHand(k,glove?W.acc.g:null);held[k]=[at,h];if(folded&&k===1&&aWatch){x.save();if(cover){x.beginPath();x.rect(-FG.ox,at[1]-24,FG.W,900);x.clip()}handOn(1,at);x.restore()}if(H[k]){x.save();if(cover){x.beginPath();x.rect(-FG.ox,at[1]-24,FG.W,900);x.clip()}handOn(k,at);x.restore()}else if(gloved&&cover&&(cover===W.outer||cover===W.mid)){x.save();x.beginPath();x.rect(-FG.ox,at[1]-3,FG.W,900);x.clip();x.drawImage(h,at[0]-WRIST[k],at[1]-WRIST[2]);x.restore()}else if(cover||glove)x.drawImage(h,at[0]-WRIST[k],at[1]-WRIST[2])}}
  else{const y0=upper||W.outer?(cover?cover.p.cuff-14:Math.max(330,...['outer','mid','top','inner','dress'].filter(k=>W[k]&&!W[k].p.sleeveless).map(k=>W[k].p.cuff-10))):300;x.save();x.beginPath();x.rect(0,y0,FG.mw,500);x.clip();clip(ARM_L,model);clip(ARM_R,model);x.restore()}
 
  // where the bare ankles are, so shoes worn with shorts sit under them
@@ -374,9 +379,9 @@ async function tryCompose(on,o={}){const base=await tryBase(),own=!!TRY.own,coat
  if(W.scarf&&W.scarf.g.worn)small('scarf',132,FG.cx,150,170);else if(W.scarf&&W.scarf.g.r>.75&&W.scarf.g.r<1.35){const c=trySolid(W.scarf.g,150,150);x.save();shade(5,2,.3);tryPoly(x,[[176,172],[FG.cx,192],[300,172],[292,206],[FG.cx+4,286],[FG.cx-4,286],[184,206]]);x.fill();flat();x.clip();x.drawImage(c,163,160);x.restore();mark('scarf',290,210)}else small('scarf',184,FG.cx,176,360);
  if(W.hat){const b=W.hat.g.r>1.45;own||!W.hat.g.worn?small('hat',b?196:146,FG.cx+1,82,112,'bottom'):small('hat',b?186:124,FG.cx+1,b?80:70,120,'bottom')}
  if(!own&&W.glasses&&wpOf(W.glasses.it,'a'))tryGlasses(x,W.glasses.g),mark('glasses',FG.cx+50,72);else small('glasses',own?98:108,FG.cx+1,own?94:80,46,'mid');
- // a shirt or knit cuff goes inside the glove; only a coat or jacket sleeve falls over it, and a watch or ring under it is not seen
+ // a shirt or knit cuff goes inside the glove; only a coat or jacket sleeve falls over it, and a ring under it is not seen
  if(gloved&&cover&&cover!==W.outer&&cover!==W.mid)for(const k of [0,1])if(!H[k]){const[at,h]=held[k];x.save();shade(4,1,.25);x.drawImage(h,at[0]-WRIST[k],at[1]-WRIST[2]);x.restore()}
- if(gloved&&W.watch)mark('watch',held[1][0][0]+20,held[1][0][1]);else if(H.includes(aWatch)&&aWatch||aWatch&&H[1])mark('watch',FG.cx+190,held[1][0][1]);else if(own)small('watch',44,396,cover?cover.p.cuff+4:634,58,'mid');else small('watch',37,held[1][0][0],held[1][0][1]+(cover?13:-6),50,'mid');
+ if(folded&&aWatch||gloved&&W.watch&&H[1])mark('watch',held[1][0][0]+20,held[1][0][1]);else if(H.includes(aWatch)&&aWatch||aWatch&&H[1])mark('watch',FG.cx+190,held[1][0][1]);else if(own)small('watch',44,396,cover?cover.p.cuff+4:634,58,'mid');else small('watch',37,held[1][0][0],held[1][0][1]+(cover?13:-6),50,'mid');
  // the bag hangs from the mannequin's hand: its handle passes behind the fingers
  if(aBag){const k=aBag.at[3]?1:0,at=held[k][0];x.save();x.beginPath();x.rect(-FG.ox,at[1]+(cover?9:12),FG.W,900);x.clip();shade(9,4,.3);handOn(k,at);flat();x.restore();mark('bag',at[0],at[1]+230)}
  else if(mq&&W.bag){const[at,h]=held[1],b=trySlot(W.bag.it)&&W.bag.g.r;small('bag',b>1.5?230:b>1?190:164,at[0]+4,at[1]+82,270);x.save();x.beginPath();x.rect(at[0]-60,at[1]+48,130,90);x.clip();x.drawImage(h,at[0]-WRIST[1],at[1]-WRIST[2]);x.restore()}else small('bag',176,414,704,250);
