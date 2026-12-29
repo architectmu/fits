@@ -1,18 +1,24 @@
 'use strict';
 /* The other way a piece is worn. A new jacket or coat gets two pictures of itself on a body, open and closed; a new formal shirt
-   gets one with the top button open and one closed with a tie. Gemini makes them from the piece's own photo as soon as the piece
+   gets one with the top button open and one closed with a tie; new gloves get one of the pair on two hands. Gemini makes them from the piece's own photo as soon as the piece
    is added; they are kept inside the piece (it.wp) and Try on switches between them. The photo of the piece itself is never touched. */
 
 const WA_FROM=Date.UTC(2026,11,28); // pieces added before this were done by hand, so nothing already in the closet is ever sent
 const WA_FORMAL=/formal|dress shirt|tuxedo|poplin|spread collar|فورمال|رسمي|كلاسيك/i,WA_CASUAL=/camp|short.?sleeve|zip|pocket|plaid|flannel|denim|polo|hawai|linen|كاجوال|نص كم/i;
 const waFormal=it=>it.formal??(WA_CASUAL.test(it.name||'')?false:WA_FORMAL.test(it.name||'')?true:null);
-const waKind=it=>{if(!it?.img)return '';const s=trySlot(it);return s==='coat'||s==='outer'?'jacket':it.category==='shirts'&&waFormal(it)?'shirt':''};
-const WA_STATES={jacket:['c','o'],shirt:['n','t']};
+const waKind=it=>{if(!it?.img)return '';const s=trySlot(it);return s==='coat'||s==='outer'?'jacket':tryGlove(it)?'gloves':it.category==='shirts'&&waFormal(it)?'shirt':''};
+const WA_STATES={jacket:['c','o'],shirt:['n','t'],gloves:['g']};
 const waMissing=it=>(WA_STATES[waKind(it)]||[]).filter(k=>!wpOf(it,k));
 
 /* ---- the request ---- */
 const WA_KEY={magenta:['#FF00FF',(r,g,b)=>(Math.min(r,b)-g)/Math.max(r,g,b,1)],green:['#00FF00',(r,g,b)=>(g-Math.max(r,b))/Math.max(r,g,b,1)],blue:['#0000FF',(r,g,b)=>(b-Math.max(r,g))/Math.max(r,g,b,1)]};
-function waPrompt(it,k,bg){const w=`flat pure ${bg} (${WA_KEY[bg][0]})`,state={
+const waGloves=(it,w)=>`The picture shows a pair of my own gloves (${vzEn(it)}). Make ONE photorealistic studio photograph of this exact pair being WORN on the two relaxed hands of a man standing straight, seen from the front, arms hanging down beside the body.
+- Two gloved hands only, side by side with a wide empty gap between them, fingers pointing DOWN, cuffs at the top. The hand on the left of the picture is his right hand; the one on the right is his left hand, an exact mirror image of it.
+- The pose of hands that hang at rest, not flat and stiff like a product photo: each hand is turned about 60 degrees, so its thumb and index finger side is towards the camera and only part of the back of the hand shows. The thumb hangs in front, close to the index finger; the fingers are softly bent, together, and curl slightly inwards. Slim, true proportions.
+- The same gloves: same material, colour, stitching, buttons, lining and cuff as in the picture, closely fitted, with natural creases at the knuckles and the thumb. Do not redesign or simplify anything. The cuff is close to the wrist, not flared, with a straight level top edge at the same height on both hands.
+- Soft light from the front, sharp, both hands whole in the frame with a margin on every side. Landscape 4:3.
+- Everything that is not glove is ${w}: the background, the gap between the hands and whatever is above the cuffs. No arms, no skin, no sleeves, no mannequin, no shadow on the background, no text.`;
+function waPrompt(it,k,bg){const w=`flat pure ${bg} (${WA_KEY[bg][0]})`;if(k==='g')return waGloves(it,w);const state={
   c:'CLOSED: every front button fastened or the zip fully up, the way it is meant to be worn closed. A double-breasted front laps over and only the working buttons are fastened. The collar and lapels lie naturally and the neck opening is empty',
   o:'OPEN: completely unbuttoned or unzipped, both fronts hanging straight down and falling well apart, as on a street-style photo of a man wearing it open. The gap between the two fronts is wide: about a quarter of the body width at the chest and two fifths at the hem. The cloth of the fronts keeps its natural width, nothing is squeezed. Do NOT show the inside of the back, the lining or the label',
   n:'as a formal shirt without a tie: ONLY the top collar button is undone, every other button is fastened. Collar leaves lie naturally, cuffs are buttoned, sleeves long',
@@ -39,9 +45,9 @@ async function waCut(src,bg){const im=await loadImg(src),q=Math.min(1,1100/im.na
  for(let X=0;X<w;X++)d[X*4+3]=d[((h-1)*w+X)*4+3]=0;for(let y=0;y<h;y++)d[y*w*4+3]=d[(y*w+w-1)*4+3]=0;
  x.putImageData(D,0,0);return {c:trim(c),area:area/(w*h)}}
 // a picture that does not show what was asked for is not kept
-function waGood(c,area,k){if(area<.1||area>.85||c.width<150||c.height<220)return false;const x=c.getContext('2d'),w=c.width,h=c.height,row=x.getImageData(0,Math.round(h*(k==='o'?.6:.5)),w,1).data,gap=[...Array(7)].filter((_,i)=>row[((w>>1)+(i-3)*3)*4+3]<60).length;
+function waGood(c,area,k){if(area<.1||area>.85||c.width<150||c.height<220)return false;if(k==='g'){const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let y=0;y<c.height;y++)if(d[(y*c.width+(c.width>>1))*4+3]<60)n++;return n>c.height*.97&&c.width/c.height>.7}const x=c.getContext('2d'),w=c.width,h=c.height,row=x.getImageData(0,Math.round(h*(k==='o'?.6:.5)),w,1).data,gap=[...Array(7)].filter((_,i)=>row[((w>>1)+(i-3)*3)*4+3]<60).length;
  if(k==='o')return gap>=4;if(gap>2)return false;if(k==='t'){const d=x.getImageData(w*.4,h*.1,w*.2,h*.5).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i+1]-Math.max(d[i],d[i+2])>45)n++;return n/(d.length/4)>.12}return true}
-async function waPicture(it,k,signal){const photo=await photoForGemini(it.img),bg=await waBackdrop(it,k);for(let n=0;n<2;n++){const raw=await vzCall([photo],waPrompt(it,k,bg),signal),{c,area}=await waCut(raw,bg);if(waGood(c,area,k))return c.toDataURL('image/webp',.88)}
+async function waPicture(it,k,signal){const photo=await photoForGemini(it.img),bg=await waBackdrop(it,k);for(let n=0;n<2;n++){const raw=await vzCall([photo],waPrompt(it,k,bg),signal,k==='g'?'4:3':undefined),{c,area}=await waCut(raw,bg);if(waGood(c,area,k))return c.toDataURL('image/webp',.88)}
  throw new GemError(t('waBad'),'shape')}
 
 /* ---- the queue: one piece after another in the background ---- */
@@ -64,7 +70,7 @@ function waAsk(it,n){return new Promise(res=>{const ov=document.createElement('d
 const _waPut=DB.put;DB.put=function(s,v){const r=_waPut.call(DB,s,v);if(s==='items'&&v.created>=WA_FROM&&!WA.tried.has(waTag(v)))r.then(()=>{waNew.add(v.id);clearTimeout(waTimer);waTimer=setTimeout(waCheck,1200)},()=>{});return r};
 
 /* ---- in the piece's own page ---- */
-const WA_ORDER=['c','f','o','n','t','a'];
+const WA_ORDER=['c','f','o','n','t','a','g'];
 const waStrip=it=>{const k=waKind(it),l=WA_ORDER.filter(s=>wpOf(it,s)),busy=WA.now===it.id||WA.q.some(x=>x.it.id===it.id);if(!l.length&&!k)return '';
  return `<div class="wa-h"><span class="muted sm">${t('waTitle')}</span>${k?`<button type="button" class="link" id="waGo" ${busy?'disabled':''}>${t(busy?'waBusy':l.length?'waAgain':'waMake')}</button>`:''}</div>${l.length?`<div class="wa-l">${l.map(s=>`<figure><img src="${wpOf(it,s)}" alt=""><figcaption>${t(s==='c'&&wpOf(it,'f')?'ty_c1':s==='f'?'ty_c3':'wa_'+s)}</figcaption></figure>`).join('')}</div>`:busy?'':`<p class="muted sm" style="margin:4px 0 0">${t('waNone')}</p>`}`};
 const waDraw=id=>{const b=$('#waBox');if(b&&b.dataset.id===id){const it=itemById(id);b.innerHTML=it?waStrip(it):''}};
@@ -73,13 +79,13 @@ HOOKS.itemExtrasWire.push((md,it)=>{const f=$('#waF',md);if(f)f.onchange=async()
  const ln=$('#waLen',md);if(ln)ln.onchange=async()=>{const v=parseFloat(ln.value);if(v>=60&&v<=160)it.len=v;else{delete it.len;ln.value=''}await DB.put('items',it)};
  $('#waBox',md).onclick=e=>{if(e.target.closest('#waGo')){waAdd(it,true);waDraw(it.id)}}});
 
-Object.assign(S.en,{waTitle:'How it is worn',waLen:'Length of the coat (cm)',waLenPh:'e.g. 120',wa_c:'Closed',wa_o:'Open',wa_n:'Top button open',wa_t:'With a tie',wa_a:'Worn',waMake:'Make the pictures (Gemini)',waAgain:'Make them again',waBusy:'Making…',waNone:'No worn pictures yet.',
+Object.assign(S.en,{waTitle:'How it is worn',waLen:'Length of the coat (cm)',waLenPh:'e.g. 120',wa_c:'Closed',wa_o:'Open',wa_n:'Top button open',wa_t:'With a tie',wa_a:'Worn',wa_g:'On the hands',waMake:'Make the pictures (Gemini)',waAgain:'Make them again',waBusy:'Making…',waNone:'No worn pictures yet.',
  waFormalL:'Formal shirt (worn with a tie)',waFormalQ:'Is this a formal shirt?',waFormalSub:'A formal shirt gets two pictures: top button open, and closed with a tie.',waFormalY:'Formal',waCasual:'Casual',
- waManyQ:'Make pictures for {n} pieces?',waManySub:'Two pictures for each piece, about ${c} on your Gemini key.',waNeedKey:'New jackets, coats and formal shirts need a Gemini key for their second picture',
+ waManyQ:'Make pictures for {n} pieces?',waManySub:'Two pictures for each piece, about ${c} on your Gemini key.',waNeedKey:'New jackets, coats, formal shirts and gloves need a Gemini key for their worn picture',
  waMaking:'Making the worn pictures: {n}…',waDone:'Worn pictures ready: {n}',waBad:'Gemini did not draw the piece properly. Try again from the piece’s page.'});
-Object.assign(S.ar,{waLen:'طول البالطو (سم)',waLenPh:'مثلًا 120',waTitle:'شكلها وهي ملبوسة',wa_c:'مقفول',wa_o:'مفتوح',wa_n:'أول زرار مفتوح',wa_t:'مقفول بكرافتة',wa_a:'ملبوسة',waMake:'اعمل الصور (جيميناي)',waAgain:'اعملهم تاني',waBusy:'بيتعملوا…',waNone:'لسه مفيش صور ملبوسة.',
+Object.assign(S.ar,{waLen:'طول البالطو (سم)',waLenPh:'مثلًا 120',waTitle:'شكلها وهي ملبوسة',wa_c:'مقفول',wa_o:'مفتوح',wa_n:'أول زرار مفتوح',wa_t:'مقفول بكرافتة',wa_a:'ملبوسة',wa_g:'على الإيد',waMake:'اعمل الصور (جيميناي)',waAgain:'اعملهم تاني',waBusy:'بيتعملوا…',waNone:'لسه مفيش صور ملبوسة.',
  waFormalL:'قميص فورمال (بيتلبس عليه كرافتة)',waFormalQ:'القميص ده فورمال؟',waFormalSub:'الفورمال بيتعمله صورتين: أول زرار مفتوح، ومقفول بكرافتة.',waFormalY:'فورمال',waCasual:'كاجوال',
- waManyQ:'أعمل صور لـ {n} قطع؟',waManySub:'صورتين لكل قطعة، حوالي {c}$ من مفتاح جيميناي بتاعك.',waNeedKey:'الجواكت والكوتات والقمصان الفورمال الجديدة محتاجة مفتاح جيميناي عشان صورتها التانية',
+ waManyQ:'أعمل صور لـ {n} قطع؟',waManySub:'صورتين لكل قطعة، حوالي {c}$ من مفتاح جيميناي بتاعك.',waNeedKey:'الجواكت والكوتات والقمصان الفورمال والجلوفز الجديدة محتاجة مفتاح جيميناي عشان صورتها وهي ملبوسة',
  waMaking:'بيعمل صور اللبس: {n}…',waDone:'صور اللبس جاهزة: {n}',waBad:'جيميناي مارسمش القطعة مظبوط. جرّب تاني من صفحة القطعة.'});
 document.head.insertAdjacentHTML('beforeend',`<style>
 .wa{margin-top:12px}.wa-h{display:flex;justify-content:space-between;align-items:center;gap:10px}.wa-h .link{min-height:32px}.wa-l{display:flex;gap:10px;overflow-x:auto;padding:6px 0;scrollbar-width:none}

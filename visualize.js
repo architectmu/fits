@@ -55,13 +55,13 @@ async function vzFigure(e){if(e.who!=='me')return photoForGemini('mannequin.webp
 
 const vzPic=j=>{const out=[],add=p=>{const d=p?.data||p?.image?.data||p?.inlineData?.data||p?.inline_data?.data,m=p?.mime_type||p?.mimeType||p?.inlineData?.mimeType||p?.inline_data?.mime_type||'image/png';if(typeof d==='string'&&d.length>1000)out.push(`data:${m};base64,${d}`)};
  add(j.output_image);if(!out.length){(j.steps||[]).filter(s=>s.type==='model_output').forEach(s=>(s.content||[]).filter(c=>c.type==='image').forEach(add));(j.outputs||[]).filter(c=>c.type==='image').forEach(add)}return out.pop()||''};
-async function vzCall(pics,text,signal){const post=async(path,body)=>{let r;try{r=await fetch(VZ_URL+path,{method:'POST',signal,headers:{'Content-Type':'application/json','x-goog-api-key':gemKey.get()},body:JSON.stringify(body)})}
+async function vzCall(pics,text,signal,ratio='3:4'){const post=async(path,body)=>{let r;try{r=await fetch(VZ_URL+path,{method:'POST',signal,headers:{'Content-Type':'application/json','x-goog-api-key':gemKey.get()},body:JSON.stringify(body)})}
    catch(e){if(e.name==='AbortError')throw e;throw new GemError(t('gkNet'),'net')}const j=await r.json().catch(()=>({}));if(!r.ok)throw gemFail(r,j);return j};
  const b64=pics.map(p=>/^data:([^;]+);base64,(.*)$/.exec(p));
- try{const j=await post('interactions',{model:VZ_MODEL,store:false,input:[...b64.map(m=>({type:'image',mime_type:m[1],data:m[2]})),{type:'text',text}],response_format:{type:'image',mime_type:'image/jpeg',aspect_ratio:'3:4',image_size:'2K'}}),p=vzPic(j);
+ try{const j=await post('interactions',{model:VZ_MODEL,store:false,input:[...b64.map(m=>({type:'image',mime_type:m[1],data:m[2]})),{type:'text',text}],response_format:{type:'image',mime_type:'image/jpeg',aspect_ratio:ratio,image_size:'2K'}}),p=vzPic(j);
   if(p)return p;throw new GemError(t('gkNoImg',{why:j.status||'?'}),'empty')}
  catch(e){if(e.code!=='api')throw e;console.warn('visualize: second try',e.message);
-  const j=await post(`models/${VZ_BACKUP}:generateContent`,{contents:[{parts:[...pics.map(dataPart),{text}]}],generationConfig:{responseModalities:['IMAGE'],imageConfig:{aspectRatio:'3:4',imageSize:'2K'}}}),c=j.candidates?.[0],im=(c?.content?.parts||[]).find(p=>p.inlineData||p.inline_data),p=im&&vzPic({output_image:im});
+  const j=await post(`models/${VZ_BACKUP}:generateContent`,{contents:[{parts:[...pics.map(dataPart),{text}]}],generationConfig:{responseModalities:['IMAGE'],imageConfig:{aspectRatio:ratio,imageSize:'2K'}}}),c=j.candidates?.[0],im=(c?.content?.parts||[]).find(p=>p.inlineData||p.inline_data),p=im&&vzPic({output_image:im});
   if(p)return p;throw new GemError(t('gkNoImg',{why:c?.finishReason||j.promptFeedback?.blockReason||'?'}),'empty')}}
 
 /* ---- the window ---- */
