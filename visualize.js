@@ -34,12 +34,18 @@ function vzLine(s,e){const has=k=>!!itemById(TRY.on[k]),mir=h=>h==='left'?'right
   watch:`on the mannequin's own ${e.watch.toUpperCase()} wrist, which is on the ${mir(e.watch)} side of the picture; the dial is visible just below the cuff`,
   jewelry:'worn where it belongs (ring on a finger, chain on the neck, bracelet on the wrist without the watch)',
   bag:e.bag==='shoulder'?'on the shoulder by its strap':`held by its handles in the mannequin's ${mir(e.watch)} hand, the arm hanging naturally`}[s]||'worn or carried where it naturally belongs'}
-function vzPrompt(worn,e,board){const me=e.who==='me';
- return `${board?'The attached board shows numbered pictures. Picture':'You get several pictures. Picture'} 1 is ${me?'the person to dress; keep the face, hair and body exactly as they are':'a white shop mannequin with a smooth egg-shaped head'}. Every other picture is one real garment or accessory from my own wardrobe.
+// how far down a coat reaches, in words and as a share of the height: it.len is its length in cm, on a figure of 189 cm
+function vzLen(i){if(!i.len)return '';const p=Math.round(78+(i.len-122.5)*.53);return `. LENGTH, this matters: ${i.len} cm long on a figure of 189 cm. The hem ends at about ${p}% of the total height measured down from the top of the head, ${p>=75?'at MID-CALF, clearly BELOW the knees, so only the lower shins and the shoes show under it; a hem at the knee or above is wrong':p>=70?'just below the knees':'at the knees or a little above'}`}
+// it.fit: what the pictures alone do not make clear about a piece (how wide the lapels are, how it falls)
+const vzFit=(s,i)=>(s==='coat'?vzLen(i):'')+(i.fit?`. DETAILS to get right: ${i.fit}`:'');
+// the try-on figure goes along as a sketch: it shows how long and how wide every piece is on this body
+async function vzSketch(e){if(e.who==='me'||TRY.own)return '';try{const r=await tryCompose(TRY.on,{open:e.open,coat:e.coat,full:TRY.full,tuck:e.tuck,knit:e.knit,shut:TRY.shut}),c=mkCanvas(r.cv.width,r.cv.height),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(r.cv,0,0);return c.toDataURL('image/jpeg',.92)}catch(err){console.warn(err);return ''}}
+function vzPrompt(worn,e,board,sketch){const me=e.who==='me',last=worn.length+2;
+ return `${board?'The attached board shows numbered pictures. Picture':'You get several pictures. Picture'} 1 is ${me?'the person to dress; keep the face, hair and body exactly as they are':'a white shop mannequin with a smooth egg-shaped head'}. ${sketch?`Pictures 2 to ${last-1} are each`:'Every other picture is'} one real garment or accessory from my own wardrobe.${sketch?` Picture ${last} is only a rough fitting sketch: use it for the PROPORTIONS (where every hem, sleeve and lapel ends on the body), never for its flat, pasted look.`:''}
 Create ONE photorealistic full-length fashion photograph of ${me?'this person':'this same mannequin'} wearing ALL of these pieces together, as a stylist would really dress ${me?'them':'it'}. Layers, from the body outwards:
-${worn.map(([s,i],k)=>`- Picture ${k+2} (${vzEn(i)}): ${vzLine(s,e)}.`).join('\n')}
+${worn.map(([s,i],k)=>`- Picture ${k+2} (${vzEn(i)}): ${vzLine(s,e)}${vzFit(s,i)}.`).join('\n')}
 Rules:
-- Every piece must be the exact piece in its picture: same colour, pattern and its scale, fabric, collar, buttons, pockets, seams, logos and length. Do not redesign, recolour or simplify anything.
+- Every piece must be the exact piece in its picture: same colour, pattern and its scale, fabric, collar, buttons, pockets, seams, logos and length. Do not redesign, recolour, shorten or simplify anything; collars and lapels keep their full width.
 - Wear only these pieces. Do not add any garment, accessory, logo or text.
 - Real cloth: natural drape, folds and weight, correct fit at the shoulders, sleeves ending at the wrist, contact shadows between the layers. No cut-out or pasted look.
 - Follow the open / closed / tucked instructions literally.
@@ -74,8 +80,8 @@ function openVisualize(force){const w=vzWorn();if(!w.length)return toast(t('vzNo
 async function vzRun(){const w=vzWorn(),{eff}=vzOpts(),key=vzKey(w.map(x=>x[1]));if(!gemKey.get()&&!await askGeminiKey())return;
  const ac=new AbortController(),t0=Date.now(),cv=$('#tyFig .ty-cv'),md=modal(`<div class="vz-wait"><div class="vz-ph">${cv?`<img src="${cv.toDataURL('image/webp',.8)}" alt="">`:''}</div><h2>${t('vzMaking')}</h2><p class="muted sm" id="vzT" role="status">${t('vzWait')}</p></div><div class="md-f"><button class="btn ghost" id="vzStop">${t('cancel')}</button></div>`),root=$('#modal-root');root.dataset.busy=1;
  $('#vzStop',md).onclick=()=>ac.abort();const tick=setInterval(()=>{const p=$('#vzT',md);if(p)p.textContent=`${t('vzWait')} ${Math.round((Date.now()-t0)/1000)}s`},1000);
- try{const pics=[await vzFigure(eff)];for(const [,i] of w)pics.push(await photoForGemini(i.img));
-  const text=vzPrompt(w,eff);let raw;try{raw=await vzCall(pics,text,ac.signal)}catch(e){if(e.code!=='key')throw e;toast(e.message);if(!await askGeminiKey())throw e;raw=await vzCall(pics,text,ac.signal)}
+ try{const pics=[await vzFigure(eff)];for(const [,i] of w)pics.push(await photoForGemini(i.img));const sk=await vzSketch(eff);if(sk)pics.push(sk);
+  const text=vzPrompt(w,eff,false,!!sk);let raw;try{raw=await vzCall(pics,text,ac.signal)}catch(e){if(e.code!=='key')throw e;toast(e.message);if(!await askGeminiKey())throw e;raw=await vzCall(pics,text,ac.signal)}
   await vzTake(raw,key);closeModal();vzResult()}
  catch(e){closeModal();openVisualize(true);if(e.name!=='AbortError'){console.warn(e);vzSay(e.message||String(e))}}
  finally{clearInterval(tick)}}
@@ -88,9 +94,9 @@ function vzResult(){const w=vzWorn();
  $('#vzOpt',md).onclick=()=>openVisualize(true);$('#vzSave',md).onclick=()=>{closeModal();trySave()}}
 
 /* ---- by hand, in the Gemini app: one board with every piece numbered, the text to paste, and the picture back in ---- */
-async function vzBoard(w,e){const all=[await loadImg(await vzFigure(e))];for(const [,i] of w)all.push(await loadImg(i.img));const n=all.length,cols=n<=4?2:n<=9?3:4,rows=Math.ceil(n/cols),W=2000,cw=W/cols,ch=cw*1.2,c=mkCanvas(W,ch*rows),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+async function vzBoard(w,e,sk){const all=[await loadImg(await vzFigure(e))];for(const [,i] of w)all.push(await loadImg(i.img));if(sk)all.push(await loadImg(sk));const n=all.length,cols=n<=4?2:n<=9?3:4,rows=Math.ceil(n/cols),W=2000,cw=W/cols,ch=cw*1.2,c=mkCanvas(W,ch*rows),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
  all.forEach((im,k)=>{const a=(k%cols)*cw,b=(k/cols|0)*ch,iw=im.naturalWidth,ih=im.naturalHeight,s=Math.min(cw*.86/iw,ch*.84/ih);x.drawImage(im,a+(cw-iw*s)/2,b+ch*.11+(ch*.86-ih*s)/2,iw*s,ih*s);x.strokeStyle='#ccc';x.strokeRect(a,b,cw,ch);x.fillStyle='#111';x.font=`700 ${ch*.075}px Arial`;x.fillText(k+1,a+18,b+ch*.09)});return c}
-async function vzByHand(){const w=vzWorn(),{eff}=vzOpts(),text=vzPrompt(w,eff,true),blob=await new Promise(async r=>(await vzBoard(w,eff)).toBlob(r,'image/jpeg',.92)),url=URL.createObjectURL(blob),file=new File([blob],'fits-outfit.jpg',{type:'image/jpeg'}),share=isPhone()&&navigator.canShare?.({files:[file]});
+async function vzByHand(){const w=vzWorn(),{eff}=vzOpts(),sk=await vzSketch(eff),text=vzPrompt(w,eff,true,!!sk),blob=await new Promise(async r=>(await vzBoard(w,eff,sk)).toBlob(r,'image/jpeg',.92)),url=URL.createObjectURL(blob),file=new File([blob],'fits-outfit.jpg',{type:'image/jpeg'}),share=isPhone()&&navigator.canShare?.({files:[file]});
  const md=modal(`<h2>${t('vzFreeT')}</h2><ol class="vz-steps"><li><span>${t('vzS1')}</span><button class="btn ghost sm" id="vh1">${t('vzS1b')}</button></li><li><span>${t('vzS2')}</span><button class="btn ghost sm" id="vh2">${t('vzS2b')}</button></li><li><span>${t('vzS3')}</span><a class="btn ghost sm" href="https://gemini.google.com/app" target="_blank" rel="noopener">${t('vzS3b')}</a></li><li><span>${t('vzS4')}</span><button class="btn sm" id="vh4">${t('vzS4b')}</button></li></ol>
   <div class="md-f"><button class="btn ghost" id="vhBack">${t('back')}</button></div>`);$('#modal-root').onclose=()=>URL.revokeObjectURL(url);
  const ok=b=>{b.classList.add('done')};
@@ -115,12 +121,12 @@ renderThumb=async function(b){const u=await _renderThumbVz(b),src=vizSrc(b);if(!
 Object.assign(S.en,{vzIntro:'Choose how it is worn, then get a real photograph of the outfit made from the original photos of your pieces.',vzNone:'Choose some pieces first',vzGo:'Generate',vzKey:'Gemini key',vzNeed:'Needs a Gemini key with billing on (paid per picture).',vzFree:'Make it in the Gemini app instead',
  vz_coat:'Coat',vz_open:'Jacket',vz_tuck:'Shirt in the trousers',vz_knit:'Knit in the trousers',vz_watch:'Watch on',vz_bag:'Bag',vz_who:'Worn by',vzOpen:'Open',vzShut:'Closed',vzIn:'Tucked in',vzOut:'Out',vzLeft:'Left hand',vzRight:'Right hand',vzHand:'In hand',vzShoulder:'On shoulder',vzMq:'Mannequin',vzMe:'My photo',
  vzUnder:'Closed, because the coat over it is closed',vzMaking:'Photographing your outfit',vzWait:'It usually takes under a minute.',vzChange:'Change & redo',vzSave:'Save to outfits',vzPic:'The outfit, photographed',
- vzFreeT:'In the Gemini app',vzS1:'Get the picture of your pieces',vzS1b:'Get it',vzS2:'Copy the request',vzS2b:'Copy',vzS3:'Add both in Gemini and send',vzS3b:'Open Gemini',vzS4:'Save the result, then add it here',vzS4b:'Add picture',vzCopied:'Copied',
+ vzFreeT:'In the Gemini app',vzS1:'Get the picture of your pieces',vzS1b:'Get it',vzS2:'Copy the request',vzS2b:'Copy',vzS3:'Add both in Gemini and send',vzS3b:'Open Gemini',vzS4:'Download the picture in Gemini, then add it here',vzS4b:'Add picture',vzCopied:'Copied',
  tyPick:'Choose your pieces',tyPickSub:'Tap a piece to put it on; tap it again to take it off. The arrows beside the mannequin change it too.',tyNoFig:'The mannequin did not load. Check the connection.',tyRetry:'Try again',tyNone:'None',tyPrev:'Previous',tyNextL:'Next'});
 Object.assign(S.ar,{vzIntro:'اختار الأوتفيت يتلبس إزاي، وهتطلعلك صورة حقيقية ليه من صور القطع الأصلية.',vzNone:'اختار القطع الأول',vzGo:'ولّد الصورة',vzKey:'مفتاح Gemini',vzNeed:'محتاج مفتاح Gemini والدفع متفعّل عليه (الحساب بالصورة).',vzFree:'أو اعملها من تطبيق Gemini',
  vz_coat:'البالطو',vz_open:'الجاكيت',vz_tuck:'القميص في البنطلون',vz_knit:'السويتر في البنطلون',vz_watch:'الساعة',vz_bag:'الشنطة',vz_who:'على مين',vzOpen:'مفتوح',vzShut:'مقفول',vzIn:'جوه',vzOut:'بره',vzLeft:'الإيد الشمال',vzRight:'الإيد اليمين',vzHand:'في الإيد',vzShoulder:'على الكتف',vzMq:'المانيكان',vzMe:'صورتي',
  vzUnder:'مقفول عشان البالطو اللي فوقه مقفول',vzMaking:'بنصوّر الأوتفيت',vzWait:'غالبًا أقل من دقيقة.',vzChange:'غيّر وعيد',vzSave:'احفظ في الأوتفيتات',vzPic:'صورة الأوتفيت',
- vzFreeT:'من تطبيق Gemini',vzS1:'خد صورة القطع',vzS1b:'هاتها',vzS2:'انسخ الطلب',vzS2b:'انسخ',vzS3:'حط الاتنين في Gemini وابعت',vzS3b:'افتح Gemini',vzS4:'احفظ الصورة اللي طلعت وضيفها هنا',vzS4b:'ضيف الصورة',vzCopied:'اتنسخ',
+ vzFreeT:'من تطبيق Gemini',vzS1:'خد صورة القطع',vzS1b:'هاتها',vzS2:'انسخ الطلب',vzS2b:'انسخ',vzS3:'حط الاتنين في Gemini وابعت',vzS3b:'افتح Gemini',vzS4:'نزّل الصورة من Gemini، وبعدين ضيفها من هنا',vzS4b:'ضيف الصورة',vzCopied:'اتنسخ',
  tyPick:'اختار القطع',tyPickSub:'دوس على القطعة تتلبس، ودوس عليها تاني تتقلع. والأسهم جنب المانيكان بتقلّب برضه.',tyNoFig:'المانيكان ما اتحمّلش. شوف النت.',tyRetry:'جرّب تاني',tyNone:'من غير',tyPrev:'اللي قبله',tyNextL:'اللي بعده'});
 
 document.head.insertAdjacentHTML('beforeend',`<style>
